@@ -1,0 +1,106 @@
+# Usage (`agy-usage-stats`)
+
+轻量的 Antigravity **用量概览 + 阶段汇报**插件，基于官方 **MCP App + Rules** 架构，灵感与核心逻辑参考自 [@WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)。
+
+- **跨平台**：支持 **Windows / macOS / Linux**
+- **开箱即用**：发行包已包含预构建单文件产物，**无需 `npm install`**；没有系统 Node.js 时自动使用 Antigravity 内置的 `agy-node`
+- **零侵入**：免调试端口、免重启、零 CDP 注入，不修改 `~/.gemini/config/config.json`，不随客户端升级失效
+
+## 参考与致谢 / Credits
+
+本项目是对原作者 **[@WhiteBr1ck](https://github.com/WhiteBr1ck)** 的开源项目 **[agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)**（MIT License）的精简与重构版本。感谢原作者的出色工作与开源贡献！
+
+主要参考与移植自 `agy-powertools` 的部分：
+- 本地 SQLite + Protobuf 会话解析与计费/汇率估算逻辑
+- 用量概览指标卡、53×7 热力图、模型健康时间线、分布环形图、项目用量统计与速度计算
+- 阶段汇报（Codex 风格进度更新）提示规则文本
+- 跨平台 `agy-node` 回退探测及 Windows 非 ASCII 用户目录 Node 路径适配策略
+
+本项目在此基础上仅保留 **「用量概览」** 和 **「阶段汇报」** 两项能力，并改用官方 **MCP App + Rules** 实现（零 CDP 注入）。如需多账号切换、免 TUN 代理、会话分支、紧凑排版、翻译或完整增强体验，请直接使用原项目 **[WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)**。
+
+## 包含功能
+
+### 1. Usage 用量概览（MCP App）
+在 Antigravity 左侧栏和右侧辅助栏 `+` 菜单提供 **Usage** 入口，只读解析本机桌面端 `~/.gemini/antigravity/conversations/*.db`（Windows 为 `%USERPROFILE%\.gemini\antigravity\conversations\*.db`）：
+
+- **时间范围筛选**：最近 7 天（默认）、今天、最近 24 小时、昨天、本周、本月、最近 30 天、全部时间、自定义日期范围。
+- **显示选项（服务端持久化）**：
+  - 币种切换：`USD` / `CNY`（自动缓存并刷新汇率，离线回退 `6.7`）
+  - 计数单位：`K/M` / `万/亿`
+  - 价格口径：`标准价` / `首发优惠`
+- **3 张核心指标卡**（含 32 点折线图）：请求次数（成功/错误）、累计 Token（输入/输出 + 缓存命中率）、参考费用（含单次均价）。
+- **用量热力图**：53×7（371 格），支持在 `Token / 请求 / 费用` 间即时切换。
+- **模型健康时间线**：Top 8 活跃模型的 32 槽成功率分布。
+- **用量分布**：Token 占比与费用占比双环形图及图例。
+- **项目用量统计**：可点击联动的项目环形图 + 各项目 28 槽活动热力条（支持 `Token / 请求 / 费用` 切换与超过 6 个项目的展开/收起）。
+- **模型数据统计表**：请求次数、Token、缓存命中率、参考费用、平均速度与峰值速度。
+- **官方定价自动同步**：每次重启 Antigravity 启动插件、超过 24 小时或点击「刷新」时，自动从 Google AI Studio 与 Cloud 合作模型官方定价页同步最新模型单价并缓存到本地（支持 `HTTP_PROXY`/`HTTPS_PROXY`，离线自动无感回退内置/缓存价表）。
+
+### 2. 阶段汇报（Rules）
+通过 `rules/AGENTS.md` 实现类似 Codex 的工作进度汇报规则：
+- 首次实质性工具调用前，简短说明下一步动作与目的；
+- 关键发现或数步执行后，用 1–2 句话汇报结果与下一步并继续执行任务；
+- 不逐条复述命令，不把更新仅留在内部思考或 artifact 中。
+
+## 安装（Windows / macOS / Linux）
+
+下载并解压 Release 包（`agy-usage-stats-v*.zip`），或克隆仓库后在目录内运行对应命令（**无需管理员权限，无需 `npm install`**）：
+
+### 方式一：Windows（PowerShell）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+### 方式二：macOS / Linux
+
+```sh
+sh ./install.sh
+```
+
+### 方式三：发给 AI Agent 自动安装
+
+详见 [docs/INSTALL_AGENT.md](docs/INSTALL_AGENT.md)。
+
+安装完成后，打开 Antigravity 的 **Customizations / Plugins** 页面刷新并启用 **Usage** 即可（安装器不会修改 `~/.gemini/config/config.json`）。
+
+## 卸载
+
+```powershell
+# Windows (PowerShell)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+```sh
+# macOS / Linux
+sh ./uninstall.sh
+```
+
+末尾加 `--keep-settings` 可保留个人偏好设置（时间范围、币种、单位、价格口径）。卸载不会影响任何原生聊天记录、工作区文件或其他插件。
+
+## Windows 注意事项
+
+- **中文用户名路径**：若 Windows 用户目录包含中文/非 ASCII 字符，或 Antigravity 自带 `agy-node.cmd` 无法启动，安装器会自动探测纯 ASCII 路径下的 `node.exe`（`>= 22.13`）并写入已安装目录的 `mcp_config.json`。
+- **PowerShell 兼容性**：`install.ps1` / `uninstall.ps1` 使用 UTF-8 BOM + CRLF 编码，且不调用 `[Environment]::GetFolderPath`，兼容 Windows PowerShell 5.1 中文环境及 `ConstrainedLanguage` 受限模式。
+
+## 从源码构建与打包
+
+开发环境需要 Node.js `>= 22.13`：
+
+```bash
+npm install
+npm run build:release
+npm test
+```
+
+产物位于 `release/agy-usage-stats-v1.0.0.zip` 及其 `.sha256` 校验文件，可直接上传到 GitHub Releases 分发给 Windows / macOS / Linux 用户。
+
+## 与 agy-powertools 的差异说明
+
+- 默认时间范围为 **最近 7 天**（不读取客户端内存中的实时周限额重置时间）。
+- 不合并读取 `~/.gemini/antigravity-cli` 的 CLI 用量数据。
+- 阶段汇报通过 `rules/AGENTS.md` 提示模型输出，**完成后不会自动折叠**，回复底部复制按钮也不会过滤中间进度文字。
+
+## 许可证
+
+[MIT License](LICENSE)。本项目部分模块参考并改编自 [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)（MIT License）。

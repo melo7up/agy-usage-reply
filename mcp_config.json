@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "usage-stats": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/dist/server.mjs", "--data-dir=${PLUGIN_DATA}"],
+      "env": {
+        "NODE_USE_ENV_PROXY": "1"
+      }
+    }
+  }
+}

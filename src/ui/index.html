@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Usage</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <div id="app" class="us-page">
+    <div class="us-shell">
+      <header class="us-header">
+        <div class="us-title-wrap">
+          <span class="us-title-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="3.2" />
+              <path d="M8.5 16V11.5" />
+              <path d="M12 16V8" />
+              <path d="M15.5 16V13" />
+            </svg>
+          </span>
+          <h1>Usage</h1>
+          <span class="us-subtitle" id="us-subtitle">本地会话 SQLite 汇总</span>
+        </div>
+        <div class="us-header-actions">
+          <button type="button" id="us-refresh" class="us-btn" title="刷新本地用量数据" aria-label="刷新本地用量数据">
+            <svg id="us-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>刷新</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="us-error" class="us-alert" role="alert" hidden></div>
+
+      <section class="us-toolbar" aria-label="筛选与显示设置">
+        <div class="us-toolbar-left">
+          <div class="us-dropdown" id="us-range-dropdown">
+            <button type="button" id="us-range-trigger" class="us-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="us-range-menu">
+              <span id="us-range-label">最近 7 天</span>
+              <svg class="us-dropdown-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div id="us-range-menu" class="us-dropdown-menu" role="listbox" aria-label="时间范围" hidden></div>
+          </div>
+          <div id="us-custom-dates" class="us-custom-dates" hidden>
+            <input type="date" id="us-date-start" class="us-date-input" aria-label="开始日期" />
+            <span class="us-muted">至</span>
+            <input type="date" id="us-date-end" class="us-date-input" aria-label="结束日期" />
+          </div>
+          <span id="us-range-summary" class="us-muted us-range-summary"></span>
+        </div>
+
+        <div class="us-toolbar-right">
+          <div class="us-seg" role="group" aria-label="价格口径" data-group="pricingMode">
+            <button type="button" class="us-seg-btn" data-value="standard">标准价</button>
+            <button type="button" class="us-seg-btn" data-value="promo">首发优惠</button>
+          </div>
+          <div class="us-seg" role="group" aria-label="计数单位" data-group="tokenUnit">
+            <button type="button" class="us-seg-btn" data-value="compact">K/M</button>
+            <button type="button" class="us-seg-btn" data-value="zh">万/亿</button>
+          </div>
+          <div class="us-seg" role="group" aria-label="显示币种" data-group="currency">
+            <button type="button" class="us-seg-btn" data-value="USD">USD</button>
+            <button type="button" class="us-seg-btn" data-value="CNY">CNY</button>
+          </div>
+        </div>
+      </section>
+
+      <main id="us-content" class="us-stack"></main>
+    </div>
+  </div>
+  <div id="us-tooltip" class="us-tooltip" role="tooltip" hidden></div>
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>

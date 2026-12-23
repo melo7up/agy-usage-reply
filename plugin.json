@@ -1,0 +1,14 @@
+{
+  "name": "agy-usage-stats",
+  "displayName": "Usage",
+  "version": "1.0.0",
+  "description": "Antigravity 本地用量统计概览与阶段汇报规则插件，免重启、零注入查看 Token、费用、热力图、模型健康与项目用量。",
+  "homepage": "https://github.com/melo7up/agy-usage-reply",
+  "repository": "https://github.com/melo7up/agy-usage-reply",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Usage 用量概览",
+    "查看最近 7 天的 Token 与参考费用",
+    "查看各项目与各模型的用量分布"
+  ]
+}

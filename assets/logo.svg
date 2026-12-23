@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none">
+  <style>
+    .s { stroke: #1f2328; }
+    @media (prefers-color-scheme: dark) {
+      .s { stroke: #e4e4e7; }
+    }
+  </style>
+  <rect class="s" x="3.5" y="3.5" width="17" height="17" rx="3.2" stroke-width="1.8" stroke-linejoin="round"/>
+  <path class="s" d="M8.5 16V11.5" stroke-width="1.8" stroke-linecap="round"/>
+  <path class="s" d="M12 16V8" stroke-width="1.8" stroke-linecap="round"/>
+  <path class="s" d="M15.5 16V13" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
