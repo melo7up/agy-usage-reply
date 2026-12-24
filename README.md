@@ -1,6 +1,6 @@
 # Usage (`agy-usage-stats`)
 
-轻量的 Antigravity **用量概览 + 阶段汇报**插件，基于官方 **MCP App + Rules** 架构，灵感与核心逻辑参考自 [@WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)。
+轻量的 Antigravity **用量概览 + 状态栏进度规则**插件，基于官方 **MCP App + Rules** 架构，灵感与核心逻辑参考自 [@WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)。
 
 - **跨平台**：支持 **Windows / macOS / Linux**
 - **开箱即用**：发行包已包含预构建单文件产物，**无需 `npm install`**；没有系统 Node.js 时自动使用 Antigravity 内置的 `agy-node`
@@ -13,10 +13,10 @@
 主要参考与移植自 `agy-powertools` 的部分：
 - 本地 SQLite + Protobuf 会话解析与计费/汇率估算逻辑
 - 用量概览指标卡、53×7 热力图、模型健康时间线、分布环形图、项目用量统计与速度计算
-- 阶段汇报（Codex 风格进度更新）提示规则文本
+- 阶段进度提示思路（本版已改为适配原生状态栏折叠体验）
 - 跨平台 `agy-node` 回退探测及 Windows 非 ASCII 用户目录 Node 路径适配策略
 
-本项目在此基础上仅保留 **「用量概览」** 和 **「阶段汇报」** 两项能力，并改用官方 **MCP App + Rules** 实现（零 CDP 注入）。如需多账号切换、免 TUN 代理、会话分支、紧凑排版、翻译或完整增强体验，请直接使用原项目 **[WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)**。
+本项目在此基础上仅保留 **「用量概览」** 和 **「状态栏进度规则」** 两项能力，并改用官方 **MCP App + Rules** 实现（零 CDP 注入）。如需多账号切换、免 TUN 代理、会话分支、紧凑排版、翻译或完整增强体验，请直接使用原项目 **[WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)**。
 
 ## 包含功能
 
@@ -36,11 +36,11 @@
 - **模型数据统计表**：请求次数、Token、缓存命中率、参考费用、平均速度与峰值速度。
 - **官方定价自动同步**：每次重启 Antigravity 启动插件、超过 24 小时或点击「刷新」时，自动从 Google AI Studio 与 Cloud 合作模型官方定价页同步最新模型单价并缓存到本地（支持 `HTTP_PROXY`/`HTTPS_PROXY`，离线自动无感回退内置/缓存价表）。
 
-### 2. 阶段汇报（Rules）
-通过 `rules/AGENTS.md` 实现类似 Codex 的工作进度汇报规则：
-- 首次实质性工具调用前，简短说明下一步动作与目的；
-- 关键发现或数步执行后，用 1–2 句话汇报结果与下一步并继续执行任务；
-- 不逐条复述命令，不把更新仅留在内部思考或 artifact 中。
+### 2. 原生状态栏进度规则（Rules）
+通过 `rules/AGENTS.md` 引导模型优先使用 Antigravity 原生 `update_focus` 折叠状态栏反馈阶段进展：
+- 进入首个实质性工具阶段或切换阶段时，并行调用 `update_focus` 更新简短中文状态短语；
+- 工具执行期间不在正文穿插中间进度文字，确保完成后思考与工具调用合并收进单个 `Worked for ...` 折叠区（保留完整总耗时），且不污染底部复制按钮内容；
+- 仅在给出最终答复，或确实需要用户确认/介入时输出正文。
 
 ## 安装（Windows / macOS / Linux）
 
@@ -99,7 +99,7 @@ npm test
 
 - 默认时间范围为 **最近 7 天**（不读取客户端内存中的实时周限额重置时间）。
 - 不合并读取 `~/.gemini/antigravity-cli` 的 CLI 用量数据。
-- 阶段汇报通过 `rules/AGENTS.md` 提示模型输出，**完成后不会自动折叠**，回复底部复制按钮也不会过滤中间进度文字。
+- 进度反馈通过 `rules/AGENTS.md` 引导使用原生 `update_focus` 状态栏，不在正文输出中间汇报；如需 Codex 风格的正文实时阶段汇报并在完成后自动折叠，请直接使用完整版 `agy-powertools`。
 
 ## 许可证
 
