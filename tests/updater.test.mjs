@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -10,11 +11,14 @@ import { INSTALL_MANIFEST_FILE, RUNTIME_FILES, installPlugin } from '../lib/inst
 import {
   compareSemver,
   createUpdateStore,
+  defaultNativeDownloader,
   extractZipBuffer,
   inspectInstallTarget,
   isNewerVersion,
+  parseMacScutilProxy,
   parseSemver,
-  parseSha256Text
+  parseSha256Text,
+  parseWindowsRegProxy
 } from '../lib/updater.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -398,6 +402,105 @@ test('createUpdateStore retries zip timeout, falls back to assetDigest if .sha25
       await assert.rejects(() => timeoutStore.applyUpdate({ expectedVersion: targetVer }), /下载更新包失败（请求超时/);
     } finally {
       rmSync(timeoutHome, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('parseMacScutilProxy and parseWindowsRegProxy extract proxies cleanly', () => {
+  assert.equal(parseMacScutilProxy('<dictionary> {\n  FTPPassive : 1\n}'), null);
+  assert.equal(
+    parseMacScutilProxy('  HTTPEnable : 1\n  HTTPPort : 7890\n  HTTPProxy : 127.0.0.1\n  HTTPSEnable : 1\n  HTTPSPort : 7891\n  HTTPSProxy : 127.0.0.1\n'),
+    'http://127.0.0.1:7891'
+  );
+  assert.equal(
+    parseMacScutilProxy('  SOCKSEnable : 1\n  SOCKSPort : 7892\n  SOCKSProxy : 127.0.0.1\n'),
+    'socks5h://127.0.0.1:7892'
+  );
+
+  assert.equal(parseWindowsRegProxy('    ProxyEnable    REG_DWORD    0x0\r\n    ProxyServer    REG_SZ    127.0.0.1:7890\r\n'), null);
+  assert.equal(parseWindowsRegProxy('    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7890\r\n'), 'http://127.0.0.1:7890');
+  assert.equal(parseWindowsRegProxy('    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    http=127.0.0.1:8080;https=127.0.0.1:8443\r\n'), 'http://127.0.0.1:8443');
+  assert.equal(parseWindowsRegProxy('    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    socks=127.0.0.1:1080\r\n'), 'socks5h://127.0.0.1:1080');
+});
+
+test('createUpdateStore falls back to nativeDownloader on fetch failed and surfaces cause.code otherwise', async () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'agy-updater-native-'));
+  try {
+    const installed = installPlugin({ source: projectRoot, home: fakeHome, platform: 'darwin' });
+    const targetVer = '99.6.0';
+    const zipBytes = buildPluginZipFromWorkspace(targetVer);
+    const zipSha = createHash('sha256').update(zipBytes).digest('hex');
+
+    const failFetch = async () => {
+      const err = new TypeError('fetch failed');
+      err.cause = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+      throw err;
+    };
+
+    // 1. Without nativeDownloader -> surfaces ECONNRESET code clearly
+    const noFallbackStore = createUpdateStore({
+      dataDir: installed.dataDir,
+      pluginDir: installed.destination,
+      currentVersion: installed.version,
+      retryDelayMs: 0,
+      fetcher: failFetch
+    });
+    await assert.rejects(() => noFallbackStore.check({ force: true }), /ECONNRESET/);
+
+    // 2. With nativeDownloader -> seamlessly completes check and applyUpdate
+    let nativeCalls = 0;
+    const fallbackStore = createUpdateStore({
+      dataDir: installed.dataDir,
+      pluginDir: installed.destination,
+      currentVersion: installed.version,
+      retryDelayMs: 0,
+      fetcher: failFetch,
+      nativeDownloader: async ({ url }) => {
+        nativeCalls++;
+        if (String(url).includes('/releases/latest')) {
+          return new Response(JSON.stringify({
+            tag_name: `v${targetVer}`,
+            name: `Release v${targetVer}`,
+            assets: [{
+              name: `agy-usage-stats-v${targetVer}.zip`,
+              size: zipBytes.length,
+              digest: `sha256:${zipSha}`,
+              browser_download_url: `https://github.com/melo7up/agy-usage-reply/releases/download/v${targetVer}/agy-usage-stats-v${targetVer}.zip`
+            }]
+          }), { status: 200 });
+        }
+        return new Response(zipBytes, { status: 200 });
+      }
+    });
+
+    const found = await fallbackStore.check({ force: true });
+    assert.equal(found.hasUpdate, true);
+    assert.equal(found.latestVersion, targetVer);
+    const applied = await fallbackStore.applyUpdate({ expectedVersion: targetVer });
+    assert.equal(applied.appliedVersion, targetVer);
+    assert.equal(nativeCalls, 2);
+
+    // 3. Real local curl test for defaultNativeDownloader
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      res.end('CURL_FALLBACK_OK');
+    });
+    await new Promise(res => server.listen(0, '127.0.0.1', res));
+    try {
+      const port = server.address().port;
+      const dlRes = await defaultNativeDownloader({
+        url: `http://127.0.0.1:${port}/test.bin`,
+        allowHttp: true,
+        timeoutMs: 10000,
+        maxBytes: 1024,
+        env: {}
+      });
+      assert.equal(dlRes.ok, true);
+      assert.equal(await dlRes.text(), 'CURL_FALLBACK_OK');
+    } finally {
+      await new Promise(res => server.close(res));
     }
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });

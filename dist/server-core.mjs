@@ -1825,6 +1825,7 @@ function formatOverviewTextSummary(payload) {
 }
 
 // lib/updater.mjs
+import { execFile, execFileSync } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
 import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -2165,6 +2166,7 @@ var CHECK_TIMEOUT_MS = 15e3;
 var DOWNLOAD_TIMEOUT_MS = 6e4;
 var RETRY_DELAY_MS = 600;
 var MAX_RELEASE_NOTES_CHARS = 4e3;
+var MAX_API_BYTES = 2 * 1024 * 1024;
 var MAX_ZIP_ENTRIES = 200;
 var MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
 var MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
@@ -2473,17 +2475,242 @@ async function readResponseBufferWithLimit(res, maxBytes) {
   }
   return buf;
 }
+function extractErrorCode(err) {
+  let cur = err;
+  for (let i = 0; i < 4 && cur; i++) {
+    if (typeof cur.code === "string" && cur.code.trim()) return cur.code.trim();
+    cur = cur.cause;
+  }
+  return "";
+}
 function isTimeoutError(err) {
-  const name = String(err?.name || "");
-  const msg = String(err?.message || "");
-  return name === "TimeoutError" || name === "AbortError" || /timeout|timed?\s*out|aborted/i.test(msg);
+  let cur = err;
+  for (let i = 0; i < 4 && cur; i++) {
+    const name = String(cur?.name || "");
+    const msg = String(cur?.message || "");
+    const code = String(cur?.code || "");
+    if (name === "TimeoutError" || name === "AbortError" || code === "UND_ERR_CONNECT_TIMEOUT" || code === "UND_ERR_HEADERS_TIMEOUT" || code === "ETIMEDOUT" || /timeout|timed?\s*out|aborted/i.test(msg)) {
+      return true;
+    }
+    cur = cur.cause;
+  }
+  return false;
 }
 function formatNetworkError(err, fallback = "\u7F51\u7EDC\u8BF7\u6C42\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5\u540E\u91CD\u8BD5") {
   if (isTimeoutError(err)) {
     return `${fallback}\uFF08\u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u4EE3\u7406\u8BBE\u7F6E\u540E\u91CD\u8BD5\uFF0C\u4E5F\u53EF\u70B9\u51FB\u300C\u67E5\u770B Release\u300D\u624B\u52A8\u4E0B\u8F7D\uFF09`;
   }
+  const code = extractErrorCode(err);
   const msg = String(err?.message || "").trim();
+  if (code) {
+    return `${fallback}\uFF08\u7F51\u7EDC\u8FDE\u63A5\u5931\u8D25\uFF1A${code}\uFF09`;
+  }
+  if (/^fetch failed$/i.test(msg)) {
+    return `${fallback}\uFF08\u7F51\u7EDC\u8FDE\u63A5\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u4EE3\u7406\u8BBE\u7F6E\uFF09`;
+  }
   return msg || fallback;
+}
+function normalizeProxyUrl(raw, defaultScheme = "http") {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
+  return `${defaultScheme}://${s}`;
+}
+function parseMacScutilProxy(output = "") {
+  const text = String(output || "");
+  if (!text) return null;
+  const field = (name) => {
+    const m = text.match(new RegExp(`^\\s*${name}\\s*:\\s*(.+?)\\s*$`, "m"));
+    return m ? m[1].trim() : "";
+  };
+  if (field("HTTPSEnable") === "1") {
+    const host = field("HTTPSProxy");
+    const port = field("HTTPSPort");
+    if (host && port) return normalizeProxyUrl(`${host}:${port}`, "http");
+  }
+  if (field("HTTPEnable") === "1") {
+    const host = field("HTTPProxy");
+    const port = field("HTTPPort");
+    if (host && port) return normalizeProxyUrl(`${host}:${port}`, "http");
+  }
+  if (field("SOCKSEnable") === "1") {
+    const host = field("SOCKSProxy");
+    const port = field("SOCKSPort");
+    if (host && port) return normalizeProxyUrl(`${host}:${port}`, "socks5h");
+  }
+  return null;
+}
+function parseWindowsRegProxy(output = "") {
+  const text = String(output || "");
+  if (!text) return null;
+  const enableMatch = text.match(/ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/i);
+  if (!enableMatch || parseInt(enableMatch[1], 16) !== 1) return null;
+  const serverMatch = text.match(/ProxyServer\s+REG_SZ\s+(.+)/i);
+  const rawServer = serverMatch ? serverMatch[1].trim() : "";
+  if (!rawServer) return null;
+  if (!rawServer.includes("=")) {
+    return normalizeProxyUrl(rawServer, "http");
+  }
+  const map = /* @__PURE__ */ new Map();
+  for (const part of rawServer.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim().toLowerCase();
+    const val = part.slice(idx + 1).trim();
+    if (val) map.set(key, val);
+  }
+  if (map.has("https")) return normalizeProxyUrl(map.get("https"), "http");
+  if (map.has("http")) return normalizeProxyUrl(map.get("http"), "http");
+  if (map.has("socks")) return normalizeProxyUrl(map.get("socks"), "socks5h");
+  return null;
+}
+function detectSystemProxy({ platform = process.platform, env = process.env } = {}) {
+  for (const key of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]) {
+    const val = typeof env?.[key] === "string" ? env[key].trim() : "";
+    if (val) return val;
+  }
+  try {
+    if (platform === "darwin") {
+      const out = execFileSync("scutil", ["--proxy"], { encoding: "utf8", timeout: 2e3 });
+      return parseMacScutilProxy(out);
+    }
+    if (platform === "win32") {
+      const out = execFileSync(
+        "reg.exe",
+        ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"],
+        { encoding: "utf8", timeout: 2e3, windowsHide: true }
+      );
+      return parseWindowsRegProxy(out);
+    }
+  } catch {
+  }
+  return null;
+}
+function execFileAsync(command, args, options = {}) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(command, args, options, (err, stdout, stderr) => {
+      if (err) {
+        if (stderr && !err.stderr) err.stderr = stderr;
+        rejectPromise(err);
+      } else {
+        resolvePromise({ stdout: String(stdout || ""), stderr: String(stderr || "") });
+      }
+    });
+  });
+}
+async function defaultNativeDownloader({
+  url,
+  headers = {},
+  timeoutMs = DOWNLOAD_TIMEOUT_MS,
+  maxBytes = MAX_DOWNLOAD_BYTES,
+  allowHttp = false,
+  platform = process.platform,
+  env = process.env
+} = {}) {
+  const tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-dl-"));
+  const outFile = join6(tempRoot, "payload.bin");
+  const timeoutSec = Math.max(5, Math.ceil(timeoutMs / 1e3));
+  const proxy = detectSystemProxy({ platform, env });
+  const userAgent = headers["User-Agent"] || headers["user-agent"] || PLUGIN_NAME;
+  const protoList = allowHttp ? "=http,https" : "=https";
+  const curlBin = platform === "win32" ? "curl.exe" : "curl";
+  const curlArgs = [
+    "-fLsS",
+    "--http1.1",
+    "--proto",
+    protoList,
+    "--proto-redir",
+    protoList,
+    "--max-redirs",
+    "5",
+    "--connect-timeout",
+    "15",
+    "--max-time",
+    String(timeoutSec),
+    "--max-filesize",
+    String(maxBytes),
+    "-A",
+    userAgent
+  ];
+  for (const [key, value] of Object.entries(headers || {})) {
+    if (/^user-agent$/i.test(key) || value == null || value === "") continue;
+    curlArgs.push("-H", `${key}: ${value}`);
+  }
+  if (proxy) {
+    curlArgs.push("--proxy", proxy);
+  }
+  curlArgs.push("-w", "\n%{url_effective}", "-o", outFile, url);
+  let lastErr = null;
+  try {
+    try {
+      const { stdout } = await execFileAsync(curlBin, curlArgs, {
+        encoding: "utf8",
+        timeout: timeoutMs + 5e3,
+        windowsHide: true
+      });
+      const buffer = readFileSync5(outFile);
+      if (buffer.length > maxBytes) {
+        throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+      }
+      const lines = stdout.trim().split(/\r?\n/).filter(Boolean);
+      const effectiveUrl = lines.length ? lines[lines.length - 1].trim() : url;
+      return {
+        ok: true,
+        status: 200,
+        url: effectiveUrl || url,
+        headers: { get: () => null },
+        arrayBuffer: async () => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+        text: async () => buffer.toString("utf8")
+      };
+    } catch (err) {
+      lastErr = err;
+    }
+    if (platform === "win32") {
+      try {
+        const psScript = [
+          "$ErrorActionPreference = 'Stop'",
+          "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12",
+          "$headers = @{}",
+          "if ($env:AGY_DL_UA) { $headers['User-Agent'] = $env:AGY_DL_UA }",
+          "if ($env:AGY_DL_ACCEPT) { $headers['Accept'] = $env:AGY_DL_ACCEPT }",
+          "Invoke-WebRequest -UseBasicParsing -Uri $env:AGY_DL_URL -OutFile $env:AGY_DL_OUT -Headers $headers -TimeoutSec ([int]$env:AGY_DL_TIMEOUT_SEC)"
+        ].join("; ");
+        await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript], {
+          encoding: "utf8",
+          timeout: timeoutMs + 5e3,
+          windowsHide: true,
+          env: {
+            ...env,
+            AGY_DL_URL: url,
+            AGY_DL_OUT: outFile,
+            AGY_DL_UA: userAgent,
+            AGY_DL_ACCEPT: headers.Accept || headers.accept || "",
+            AGY_DL_TIMEOUT_SEC: String(timeoutSec)
+          }
+        });
+        const buffer = readFileSync5(outFile);
+        if (buffer.length > maxBytes) {
+          throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+        }
+        return {
+          ok: true,
+          status: 200,
+          url,
+          headers: { get: () => null },
+          arrayBuffer: async () => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+          text: async () => buffer.toString("utf8")
+        };
+      } catch (psErr) {
+        lastErr = psErr || lastErr;
+      }
+    }
+    throw lastErr || new Error("\u539F\u751F\u4E0B\u8F7D\u901A\u9053\u4E0D\u53EF\u7528");
+  } finally {
+    try {
+      rmSync2(tempRoot, { recursive: true, force: true });
+    } catch {
+    }
+  }
 }
 var sleep = (ms) => new Promise((resolve4) => {
   const timer = setTimeout(resolve4, ms);
@@ -2493,8 +2720,10 @@ async function fetchWithRetry(fetcher, url, init = {}, { attempts = 2, timeoutMs
   let lastErr = null;
   for (let i = 0; i < attempts; i++) {
     try {
+      const headers = i > 0 ? { ...init.headers || {}, Connection: "close" } : init.headers;
       const res = await fetcher(url, {
         ...init,
+        ...headers ? { headers } : {},
         signal: AbortSignal.timeout(timeoutMs)
       });
       if (res && typeof res.status === "number" && res.status >= 500 && i < attempts - 1) {
@@ -2519,6 +2748,7 @@ function createUpdateStore({
   offline = false,
   releaseApiUrl = DEFAULT_RELEASE_API_URL,
   fetcher = globalThis.fetch,
+  nativeDownloader,
   ttlMs = DEFAULT_CHECK_TTL_MS,
   checkTimeoutMs = CHECK_TIMEOUT_MS,
   downloadTimeoutMs = DOWNLOAD_TIMEOUT_MS,
@@ -2528,6 +2758,30 @@ function createUpdateStore({
   home,
   execPath
 } = {}) {
+  const activeNativeDownloader = nativeDownloader === void 0 ? fetcher === globalThis.fetch ? defaultNativeDownloader : null : nativeDownloader;
+  const allowHttpForCustom = Boolean(releaseApiUrl && releaseApiUrl !== DEFAULT_RELEASE_API_URL);
+  const requestWithFallback = async (url, init = {}, { attempts = 2, timeoutMs = CHECK_TIMEOUT_MS, maxBytes = MAX_DOWNLOAD_BYTES } = {}) => {
+    try {
+      return await fetchWithRetry(fetcher, url, init, { attempts, timeoutMs, retryDelayMs });
+    } catch (fetchErr) {
+      if (typeof activeNativeDownloader === "function") {
+        try {
+          return await activeNativeDownloader({
+            url,
+            headers: init.headers || {},
+            timeoutMs,
+            maxBytes,
+            allowHttp: allowHttpForCustom,
+            platform,
+            env
+          });
+        } catch {
+          throw fetchErr;
+        }
+      }
+      throw fetchErr;
+    }
+  };
   const cachePath = join6(dataDir, UPDATE_CACHE_FILE);
   let inFlightCheck = null;
   let inFlightApply = null;
@@ -2634,10 +2888,10 @@ function createUpdateStore({
         if (prev.etag && prev.latestVersion) {
           headers["If-None-Match"] = prev.etag;
         }
-        const res = await fetchWithRetry(fetcher, releaseApiUrl, { headers }, {
+        const res = await requestWithFallback(releaseApiUrl, { headers }, {
           attempts: 2,
           timeoutMs: checkTimeoutMs,
-          retryDelayMs
+          maxBytes: MAX_API_BYTES
         });
         const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
         if (res.status === 304) {
@@ -2762,12 +3016,12 @@ function createUpdateStore({
         }
         let zipRes;
         try {
-          zipRes = await fetchWithRetry(fetcher, cache3.assetUrl, {
+          zipRes = await requestWithFallback(cache3.assetUrl, {
             headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` }
           }, {
             attempts: 2,
             timeoutMs: downloadTimeoutMs,
-            retryDelayMs
+            maxBytes: MAX_DOWNLOAD_BYTES
           });
         } catch (err) {
           throw new Error(formatNetworkError(err, "\u4E0B\u8F7D\u66F4\u65B0\u5305\u5931\u8D25"));
@@ -2786,12 +3040,12 @@ function createUpdateStore({
             throw new Error("\u6821\u9A8C\u6587\u4EF6\u4E0B\u8F7D\u5730\u5740\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
           }
           try {
-            const shaRes = await fetchWithRetry(fetcher, cache3.sha256AssetUrl, {
+            const shaRes = await requestWithFallback(cache3.sha256AssetUrl, {
               headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` }
             }, {
               attempts: 2,
               timeoutMs: checkTimeoutMs,
-              retryDelayMs
+              maxBytes: MAX_SHA_FILE_BYTES
             });
             if (!shaRes.ok) {
               if (!shaFromDigest) {
@@ -2891,7 +3145,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.2.0" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.2.1" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
