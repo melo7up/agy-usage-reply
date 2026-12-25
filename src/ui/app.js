@@ -30,6 +30,7 @@ const RANGE_LABELS = Object.fromEntries(RANGE_OPTIONS.filter(o => o.value).map(o
 
 const contentEl = document.getElementById('us-content');
 const errorEl = document.getElementById('us-error');
+const titleHeadingEl = document.getElementById('us-title');
 const subtitleEl = document.getElementById('us-subtitle');
 const rangeDropdownEl = document.getElementById('us-range-dropdown');
 const rangeTriggerEl = document.getElementById('us-range-trigger');
@@ -734,6 +735,41 @@ function applyPayload(result) {
 
 const app = new App({ name: 'Usage', version: '1.0.0' }, {});
 
+let appConnected = false;
+let pendingHostLocale = null;
+let lastSyncedLang = null;
+
+function resolveHostLang(locale) {
+  if (typeof locale !== 'string') return null;
+  const trimmed = locale.trim();
+  if (!trimmed) return null;
+  return /^zh(?:[-_]|$)/i.test(trimmed) ? 'zh' : 'en';
+}
+
+function titleForLang(lang) {
+  return lang === 'zh' ? '用量统计' : 'Usage';
+}
+
+function syncHostLocale(rawLocale) {
+  const lang = resolveHostLang(rawLocale);
+  if (!lang) return;
+  const title = titleForLang(lang);
+  document.title = title;
+  if (titleHeadingEl) titleHeadingEl.textContent = title;
+  if (!appConnected) {
+    pendingHostLocale = rawLocale;
+    return;
+  }
+  if (lang === lastSyncedLang) return;
+  lastSyncedLang = lang;
+  app.callServerTool({
+    name: 'sync_usage_locale',
+    arguments: { locale: rawLocale }
+  }).catch(() => {
+    if (lastSyncedLang === lang) lastSyncedLang = null;
+  });
+}
+
 async function queryServer(args = {}) {
   setLoading(true);
   try {
@@ -769,6 +805,7 @@ app.ontoolresult = result => {
 app.onhostcontextchanged = ctx => {
   if (ctx?.theme) applyDocumentTheme(ctx.theme);
   if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (ctx?.locale) syncHostLocale(ctx.locale);
 };
 
 rangeTriggerEl.addEventListener('click', () => {
@@ -847,9 +884,13 @@ render();
 (async () => {
   try {
     await app.connect();
+    appConnected = true;
     const ctx = app.getHostContext();
     if (ctx?.theme) applyDocumentTheme(ctx.theme);
     if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+    const initialLocale = ctx?.locale || pendingHostLocale || (typeof navigator !== 'undefined' ? navigator.language : '');
+    pendingHostLocale = null;
+    if (initialLocale) syncHostLocale(initialLocale);
     setTimeout(() => {
       if (!uiState.receivedInitial) {
         void queryServer({});

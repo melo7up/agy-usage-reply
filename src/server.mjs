@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
 import { getDefaultAppDataDir } from '../lib/analytics.mjs';
+import { atomicWriteJson } from '../lib/atomic-fs.mjs';
 import { RANGE_PRESETS } from '../lib/dashboard.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { CURRENCIES, PRICING_MODES, TOKEN_UNITS, createPreferencesStore } from '../lib/preferences.mjs';
@@ -15,6 +16,63 @@ import { createExchangeRateStore, createPricingStore } from '../lib/pricing.mjs'
 const APP_URI = 'ui://agy-usage-stats/overview.html';
 const SERVER_NAME = 'agy-usage-stats';
 const SERVER_VERSION = '1.0.0';
+const HOST_LOCALE_FILE = 'host-locale.json';
+
+function normalizeLocale(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^zh(?:[-_]|$)/i.test(trimmed) ? 'zh' : 'en';
+}
+
+function titleForLanguage(lang) {
+  return lang === 'zh' ? '用量统计' : 'Usage';
+}
+
+function detectSystemLanguage(env = process.env) {
+  for (const key of ['LC_ALL', 'LC_MESSAGES', 'LANG']) {
+    const raw = typeof env?.[key] === 'string' ? env[key].trim() : '';
+    if (!raw || /^(?:C|POSIX)(?:\.|$)/i.test(raw)) continue;
+    const detected = normalizeLocale(raw);
+    if (detected) return detected;
+  }
+  const fallback = Intl.DateTimeFormat().resolvedOptions().locale || 'en';
+  return normalizeLocale(fallback) || 'en';
+}
+
+function createHostLocaleStore(directory) {
+  const filePath = join(directory, HOST_LOCALE_FILE);
+  return {
+    get() {
+      try {
+        if (!existsSync(filePath)) return null;
+        const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+        return normalizeLocale(parsed?.lang);
+      } catch {
+        return null;
+      }
+    },
+    set(lang) {
+      const normalized = normalizeLocale(lang) || 'en';
+      if (this.get() === normalized && existsSync(filePath)) return normalized;
+      atomicWriteJson(filePath, { lang: normalized });
+      return normalized;
+    }
+  };
+}
+
+function buildOpenToolMeta(title) {
+  return {
+    ui: { resourceUri: APP_URI },
+    'ui/resourceUri': APP_URI,
+    'com.google.antigravity/ui': {
+      entrypoints: [
+        { type: 'global', title },
+        { type: 'aux_pane', title }
+      ]
+    }
+  };
+}
 
 function cleanPathArg(value) {
   const trimmed = typeof value === 'string' ? value.trim() : '';
@@ -50,6 +108,9 @@ const htmlPath = resolve(
 const prefsStore = createPreferencesStore(dataDir);
 const pricingStore = createPricingStore(dataDir);
 const fxStore = createExchangeRateStore(dataDir);
+const localeStore = createHostLocaleStore(dataDir);
+let currentLang = localeStore.get() || detectSystemLanguage();
+const initialTitle = titleForLanguage(currentLang);
 
 const delay = ms => new Promise(res => {
   const timer = setTimeout(res, ms);
@@ -128,24 +189,46 @@ const server = new McpServer({
   version: SERVER_VERSION
 });
 
-registerAppTool(
+const openTool = registerAppTool(
   server,
   'open_usage_overview',
   {
-    title: 'Usage',
+    title: initialTitle,
     description: '打开 Antigravity 本地用量统计概览页面，汇总请求次数、Token、缓存命中率、参考费用、热力图、模型健康时间线与项目用量分布。',
     inputSchema: overviewInputSchema,
-    _meta: {
-      ui: { resourceUri: APP_URI },
-      'com.google.antigravity/ui': {
-        entrypoints: [
-          { type: 'global', title: 'Usage' },
-          { type: 'aux_pane', title: 'Usage' }
-        ]
-      }
-    }
+    _meta: buildOpenToolMeta(initialTitle)
   },
   async args => handleOverviewQuery(args, { isApp: false })
+);
+
+registerAppTool(
+  server,
+  'sync_usage_locale',
+  {
+    title: '同步界面语言',
+    description: '仅供用量统计页面内部调用，用于根据宿主语言动态更新入口标题（中文：用量统计，英文及其他：Usage）。',
+    inputSchema: {
+      locale: z.string().min(1).describe('宿主语言标识（例如 zh-CN、en-US）')
+    },
+    _meta: {
+      ui: { visibility: ['app'] }
+    }
+  },
+  async args => {
+    const nextLang = normalizeLocale(args?.locale) || 'en';
+    try { localeStore.set(nextLang); } catch {}
+    const updated = nextLang !== currentLang;
+    if (updated) {
+      currentLang = nextLang;
+      const nextTitle = titleForLanguage(currentLang);
+      openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
+    }
+    const title = titleForLanguage(currentLang);
+    return {
+      content: [{ type: 'text', text: title }],
+      structuredContent: { lang: currentLang, title, updated }
+    };
+  }
 );
 
 registerAppTool(

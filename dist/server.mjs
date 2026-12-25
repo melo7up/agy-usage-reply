@@ -7262,7 +7262,7 @@ var require_dist = __commonJS({
 });
 
 // src/server.mjs
-import { readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname2, join as join5, resolve as resolve2 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38531,6 +38531,58 @@ function formatOverviewTextSummary(payload) {
 var APP_URI = "ui://agy-usage-stats/overview.html";
 var SERVER_NAME = "agy-usage-stats";
 var SERVER_VERSION = "1.0.0";
+var HOST_LOCALE_FILE = "host-locale.json";
+function normalizeLocale(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^zh(?:[-_]|$)/i.test(trimmed) ? "zh" : "en";
+}
+function titleForLanguage(lang) {
+  return lang === "zh" ? "\u7528\u91CF\u7EDF\u8BA1" : "Usage";
+}
+function detectSystemLanguage(env = process.env) {
+  for (const key of ["LC_ALL", "LC_MESSAGES", "LANG"]) {
+    const raw = typeof env?.[key] === "string" ? env[key].trim() : "";
+    if (!raw || /^(?:C|POSIX)(?:\.|$)/i.test(raw)) continue;
+    const detected = normalizeLocale(raw);
+    if (detected) return detected;
+  }
+  const fallback = Intl.DateTimeFormat().resolvedOptions().locale || "en";
+  return normalizeLocale(fallback) || "en";
+}
+function createHostLocaleStore(directory) {
+  const filePath = join5(directory, HOST_LOCALE_FILE);
+  return {
+    get() {
+      try {
+        if (!existsSync5(filePath)) return null;
+        const parsed = JSON.parse(readFileSync4(filePath, "utf8"));
+        return normalizeLocale(parsed?.lang);
+      } catch {
+        return null;
+      }
+    },
+    set(lang) {
+      const normalized = normalizeLocale(lang) || "en";
+      if (this.get() === normalized && existsSync5(filePath)) return normalized;
+      atomicWriteJson(filePath, { lang: normalized });
+      return normalized;
+    }
+  };
+}
+function buildOpenToolMeta(title) {
+  return {
+    ui: { resourceUri: APP_URI },
+    "ui/resourceUri": APP_URI,
+    "com.google.antigravity/ui": {
+      entrypoints: [
+        { type: "global", title },
+        { type: "aux_pane", title }
+      ]
+    }
+  };
+}
 function cleanPathArg(value) {
   const trimmed = typeof value === "string" ? value.trim() : "";
   return trimmed && !trimmed.includes("${") ? trimmed : "";
@@ -38558,6 +38610,9 @@ var htmlPath = resolve2(
 var prefsStore = createPreferencesStore(dataDir);
 var pricingStore = createPricingStore(dataDir);
 var fxStore = createExchangeRateStore(dataDir);
+var localeStore = createHostLocaleStore(dataDir);
+var currentLang = localeStore.get() || detectSystemLanguage();
+var initialTitle = titleForLanguage(currentLang);
 var delay = (ms) => new Promise((res) => {
   const timer = setTimeout(res, ms);
   timer.unref?.();
@@ -38630,24 +38685,48 @@ var server = new McpServer({
   name: SERVER_NAME,
   version: SERVER_VERSION
 });
-j(
+var openTool = j(
   server,
   "open_usage_overview",
   {
-    title: "Usage",
+    title: initialTitle,
     description: "\u6253\u5F00 Antigravity \u672C\u5730\u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\u9875\u9762\uFF0C\u6C47\u603B\u8BF7\u6C42\u6B21\u6570\u3001Token\u3001\u7F13\u5B58\u547D\u4E2D\u7387\u3001\u53C2\u8003\u8D39\u7528\u3001\u70ED\u529B\u56FE\u3001\u6A21\u578B\u5065\u5EB7\u65F6\u95F4\u7EBF\u4E0E\u9879\u76EE\u7528\u91CF\u5206\u5E03\u3002",
     inputSchema: overviewInputSchema,
-    _meta: {
-      ui: { resourceUri: APP_URI },
-      "com.google.antigravity/ui": {
-        entrypoints: [
-          { type: "global", title: "Usage" },
-          { type: "aux_pane", title: "Usage" }
-        ]
-      }
-    }
+    _meta: buildOpenToolMeta(initialTitle)
   },
   async (args) => handleOverviewQuery(args, { isApp: false })
+);
+j(
+  server,
+  "sync_usage_locale",
+  {
+    title: "\u540C\u6B65\u754C\u9762\u8BED\u8A00",
+    description: "\u4EC5\u4F9B\u7528\u91CF\u7EDF\u8BA1\u9875\u9762\u5185\u90E8\u8C03\u7528\uFF0C\u7528\u4E8E\u6839\u636E\u5BBF\u4E3B\u8BED\u8A00\u52A8\u6001\u66F4\u65B0\u5165\u53E3\u6807\u9898\uFF08\u4E2D\u6587\uFF1A\u7528\u91CF\u7EDF\u8BA1\uFF0C\u82F1\u6587\u53CA\u5176\u4ED6\uFF1AUsage\uFF09\u3002",
+    inputSchema: {
+      locale: external_exports.string().min(1).describe("\u5BBF\u4E3B\u8BED\u8A00\u6807\u8BC6\uFF08\u4F8B\u5982 zh-CN\u3001en-US\uFF09")
+    },
+    _meta: {
+      ui: { visibility: ["app"] }
+    }
+  },
+  async (args) => {
+    const nextLang = normalizeLocale(args?.locale) || "en";
+    try {
+      localeStore.set(nextLang);
+    } catch {
+    }
+    const updated = nextLang !== currentLang;
+    if (updated) {
+      currentLang = nextLang;
+      const nextTitle = titleForLanguage(currentLang);
+      openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
+    }
+    const title = titleForLanguage(currentLang);
+    return {
+      content: [{ type: "text", text: title }],
+      structuredContent: { lang: currentLang, title, updated }
+    };
+  }
 );
 j(
   server,
