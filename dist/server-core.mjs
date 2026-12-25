@@ -2633,7 +2633,7 @@ async function defaultNativeDownloader({
     userAgent
   ];
   for (const [key, value] of Object.entries(headers || {})) {
-    if (/^user-agent$/i.test(key) || value == null || value === "") continue;
+    if (/^(?:user-agent|if-none-match)$/i.test(key) || value == null || value === "") continue;
     curlArgs.push("-H", `${key}: ${value}`);
   }
   if (proxy) {
@@ -2854,10 +2854,11 @@ function createUpdateStore({
       error: lastError
     };
   };
-  const isStale = () => {
+  const isStale = (maxAgeMs = ttlMs) => {
     const cache3 = readCache();
     const checkedMs = Date.parse(cache3.checkedAt || "");
-    return !Number.isFinite(checkedMs) || Date.now() - checkedMs >= ttlMs;
+    const effectiveTtl = Number.isFinite(maxAgeMs) && maxAgeMs >= 0 ? maxAgeMs : ttlMs;
+    return !Number.isFinite(checkedMs) || Date.now() - checkedMs >= effectiveTtl;
   };
   const dismissVersion = (version) => {
     const cache3 = readCache();
@@ -2865,13 +2866,13 @@ function createUpdateStore({
     writeCache({ ...cache3, dismissedVersion: normalized });
     return getState();
   };
-  const check = async ({ force = false } = {}) => {
+  const check = async ({ force = false, maxAgeMs } = {}) => {
     if (offline) {
       lastStatus = "offline";
       lastError = null;
       return getState();
     }
-    if (!force && !isStale()) {
+    if (!force && !isStale(maxAgeMs)) {
       return getState();
     }
     if (inFlightCheck) return inFlightCheck;
@@ -3145,7 +3146,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.2.1" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.2.2" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -3338,7 +3339,10 @@ function createServerCore({
   }
   async function checkUpdate(args = {}) {
     const input = args && typeof args === "object" ? args : {};
-    const state = input.dismissVersion !== void 0 ? updateStore.dismissVersion(input.dismissVersion) : await updateStore.checkSafe({ force: input.force === true });
+    const state = input.dismissVersion !== void 0 ? updateStore.dismissVersion(input.dismissVersion) : await updateStore.checkSafe({
+      force: input.force === true,
+      ...Number.isFinite(input.maxAgeMs) && input.maxAgeMs >= 0 ? { maxAgeMs: input.maxAgeMs } : {}
+    });
     const summary = state.requiresRestart ? `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u91CD\u8F7D\u63D2\u4EF6\u6216\u91CD\u542F Antigravity \u751F\u6548` : state.hasUpdate ? `\u53D1\u73B0\u65B0\u7248\u672C v${state.latestVersion}` : state.status === "offline" ? "\u79BB\u7EBF\u6A21\u5F0F\uFF0C\u672A\u68C0\u67E5\u66F4\u65B0" : state.error || `\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C v${state.currentVersion}`;
     return {
       content: [{ type: "text", text: summary }],

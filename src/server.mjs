@@ -187,6 +187,7 @@ registerAppTool(
     description: '仅供用量统计页面内部调用，用于检查 GitHub Releases 是否有新版本或忽略指定版本提示。',
     inputSchema: {
       force: z.boolean().optional().describe('是否忽略缓存强制向 GitHub 检查更新'),
+      maxAgeMs: z.number().int().min(0).optional().describe('自动检查的缓存冷却时长（毫秒）'),
       dismissVersion: z.string().nullable().optional().describe('忽略指定版本号的提示（传 null 清除忽略）')
     },
     _meta: {

@@ -506,3 +506,43 @@ test('createUpdateStore falls back to nativeDownloader on fetch failed and surfa
     rmSync(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('createUpdateStore honors custom maxAgeMs for auto-check with ETag 304 caching', async () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'agy-updater-maxage-'));
+  try {
+    const installed = installPlugin({ source: projectRoot, home: fakeHome, platform: 'darwin' });
+    let calls = 0;
+    let lastEtag = null;
+    const store = createUpdateStore({
+      dataDir: installed.dataDir,
+      pluginDir: installed.destination,
+      currentVersion: installed.version,
+      ttlMs: 6 * 60 * 60 * 1000,
+      fetcher: async (url, opts = {}) => {
+        calls++;
+        lastEtag = opts.headers?.['If-None-Match'] || null;
+        if (calls === 1) {
+          return new Response(JSON.stringify({ tag_name: `v${installed.version}`, assets: [] }), {
+            status: 200,
+            headers: { etag: '"etag-init"' }
+          });
+        }
+        return new Response(null, { status: 304 });
+      }
+    });
+
+    await store.check({ force: false, maxAgeMs: 60_000 });
+    assert.equal(calls, 1);
+
+    // Within 60s cooldown -> skipped
+    await store.check({ force: false, maxAgeMs: 60_000 });
+    assert.equal(calls, 1);
+
+    // With maxAgeMs: 0 -> re-checks using ETag 304 even though default TTL is 6h
+    await store.check({ force: false, maxAgeMs: 0 });
+    assert.equal(calls, 2);
+    assert.equal(lastEtag, '"etag-init"');
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});

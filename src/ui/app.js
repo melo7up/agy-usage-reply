@@ -828,25 +828,21 @@ function renderUpdateUi() {
   }
 
   if (updateBtnEl && updateBtnLabelEl) {
-    updateBtnEl.hidden = false;
+    const showUpdated = Boolean(notice || upd?.requiresRestart);
+    const showBadge = hasVisibleUpdate || showUpdated;
+    updateBtnEl.hidden = !showBadge;
     updateBtnEl.classList.toggle('us-btn-update', hasVisibleUpdate);
-    updateBtnEl.classList.toggle('us-btn-updated', Boolean(notice || upd?.requiresRestart));
-    updateBtnEl.disabled = Boolean(uiState.updateChecking && !hasVisibleUpdate && !notice);
+    updateBtnEl.classList.toggle('us-btn-updated', showUpdated);
+    updateBtnEl.disabled = false;
     if (updateDotEl) updateDotEl.hidden = !hasVisibleUpdate;
 
-    if (notice || upd?.requiresRestart) {
+    if (showUpdated) {
       const doneVer = notice?.version || upd?.appliedVersion;
       updateBtnLabelEl.textContent = `已更新 v${doneVer}`;
       updateBtnEl.title = `已更新至 v${doneVer}，点击查看详情`;
-    } else if (uiState.updateChecking && !hasVisibleUpdate) {
-      updateBtnLabelEl.textContent = '检查中…';
-      updateBtnEl.title = '正在检查最新版本…';
     } else if (hasVisibleUpdate) {
       updateBtnLabelEl.textContent = `新版本 v${upd.latestVersion}`;
       updateBtnEl.title = `发现新版本 v${upd.latestVersion}，点击查看更新详情`;
-    } else {
-      updateBtnLabelEl.textContent = '检查更新';
-      updateBtnEl.title = '检查是否有新版本可用';
     }
   }
 
@@ -977,26 +973,37 @@ function renderUpdateUi() {
   updatePanelEl.replaceChildren(...bodyNodes);
 }
 
-async function checkPluginUpdate({ force = false } = {}) {
+async function checkPluginUpdate({ force = false, maxAgeMs, silent = false } = {}) {
   if (!appConnected || uiState.updateChecking || uiState.updateBusy) return;
-  uiState.updateChecking = true;
-  renderUpdateUi();
+  if (!silent) {
+    uiState.updateChecking = true;
+    renderUpdateUi();
+  }
   try {
+    const args = { force };
+    if (Number.isFinite(maxAgeMs) && maxAgeMs >= 0) args.maxAgeMs = maxAgeMs;
     const result = await app.callServerTool({
       name: 'check_plugin_update',
-      arguments: { force }
+      arguments: args
     });
     const state = result?.structuredContent;
     if (state && typeof state === 'object') {
+      if (silent && state.status === 'error') {
+        // Keep silent background checks unobtrusive on transient network failures.
+        return;
+      }
       uiState.update = state;
+      if (silent) renderUpdateUi();
     }
   } catch (err) {
-    if (uiState.update) {
+    if (!silent && uiState.update) {
       uiState.update = { ...uiState.update, status: 'error', error: err?.message || '检查更新失败' };
     }
   } finally {
-    uiState.updateChecking = false;
-    renderUpdateUi();
+    if (!silent) {
+      uiState.updateChecking = false;
+      renderUpdateUi();
+    }
   }
 }
 
@@ -1134,6 +1141,9 @@ function syncVisibility() {
     startPolling();
     if (!prevVisible) {
       void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+      if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {
+        void checkPluginUpdate({ force: false, maxAgeMs: 300000, silent: true });
+      }
     }
   } else {
     stopPolling();
@@ -1344,6 +1354,9 @@ refreshBtn.addEventListener('click', () => {
     force: true,
     refreshFx: p.currency === 'CNY'
   }));
+  if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {
+    void checkPluginUpdate({ force: false, maxAgeMs: 30000, silent: true });
+  }
 });
 
 if (updateBtnEl) {
@@ -1452,8 +1465,8 @@ renderUpdateUi();
     } else if (uiState.receivedInitial && Date.now() - lastRefreshedAt >= STALE_TOOL_RESULT_MS) {
       void triggerAutoRefresh({ ignoreCooldown: true });
     }
-    if (!uiState.update?.checkedAt && uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart) {
-      void checkPluginUpdate({ force: false });
+    if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {
+      void checkPluginUpdate({ force: false, maxAgeMs: 60000, silent: true });
     }
     setTimeout(() => {
       if (!uiState.receivedInitial) {

@@ -216,7 +216,10 @@ export function createServerCore({
     const input = args && typeof args === 'object' ? args : {};
     const state = input.dismissVersion !== undefined
       ? updateStore.dismissVersion(input.dismissVersion)
-      : await updateStore.checkSafe({ force: input.force === true });
+      : await updateStore.checkSafe({
+          force: input.force === true,
+          ...(Number.isFinite(input.maxAgeMs) && input.maxAgeMs >= 0 ? { maxAgeMs: input.maxAgeMs } : {})
+        });
     const summary = state.requiresRestart
       ? `已更新至 v${state.appliedVersion}，请重载插件或重启 Antigravity 生效`
       : state.hasUpdate
