@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 import {
   INSTALL_MANIFEST_FILE,
   installPlugin,
-  reconcileHookRuntimeFiles,
+  reconcileManagedRuntimeFiles,
   resolveWindowsNodeCommand,
   uninstallPlugin
 } from '../lib/installer.mjs';
+import { extractZipBuffer } from '../lib/updater.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -150,7 +151,7 @@ test('installPlugin and uninstallPlugin manage files, hashes, Windows patching, 
   }
 });
 
-test('reconcileHookRuntimeFiles backfills missing hook files in managed install dirs only', () => {
+test('reconcileManagedRuntimeFiles backfills missing hook and core files in managed install dirs only', () => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'agy-reconcile-test-'));
   try {
     const installed = installPlugin({
@@ -165,41 +166,50 @@ test('reconcileHookRuntimeFiles backfills missing hook files in managed install 
 
     const hooksDst = join(installed.destination, 'hooks.json');
     const scriptDst = join(installed.destination, 'dist', 'turn-duration-hook.mjs');
+    const coreDst = join(installed.destination, 'dist', 'server-core.mjs');
     rmSync(hooksDst, { force: true });
     rmSync(scriptDst, { force: true });
+    rmSync(coreDst, { force: true });
 
     const hooksRaw = readFileSync(join(projectRoot, 'hooks.json'), 'utf8');
     const scriptRaw = '// hook bundle';
-    const res = reconcileHookRuntimeFiles({
+    const coreRaw = '// core bundle';
+    const res = reconcileManagedRuntimeFiles({
       pluginDir: installed.destination,
       hooksJsonText: hooksRaw,
-      hookScriptText: scriptRaw
+      hookScriptText: scriptRaw,
+      serverCoreText: coreRaw
     });
     assert.equal(res.reconciled, true);
     assert.equal(res.wroteHooks, true);
     assert.equal(res.wroteScript, true);
+    assert.equal(res.wroteCore, true);
     assert.equal(readFileSync(scriptDst, 'utf8'), scriptRaw);
+    assert.equal(readFileSync(coreDst, 'utf8'), coreRaw);
     const patchedHooks = JSON.parse(readFileSync(hooksDst, 'utf8'));
     assert.equal(patchedHooks['turn-duration'].PostInvocation[0].command, '"C:\\Program Files\\nodejs\\node.exe" dist/turn-duration-hook.mjs');
 
     const manifest = JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8'));
     assert.ok(manifest.files.some(f => f.path === 'hooks.json'));
     assert.ok(manifest.files.some(f => f.path === 'dist/turn-duration-hook.mjs'));
+    assert.ok(manifest.files.some(f => f.path === 'dist/server-core.mjs'));
 
     // Second call is a no-op
-    const noop = reconcileHookRuntimeFiles({
+    const noop = reconcileManagedRuntimeFiles({
       pluginDir: installed.destination,
       hooksJsonText: hooksRaw,
-      hookScriptText: scriptRaw
+      hookScriptText: scriptRaw,
+      serverCoreText: coreRaw
     });
     assert.equal(noop.reconciled, false);
     assert.equal(noop.reason, 'already-present');
 
     // Dev repo is never touched
-    const devRes = reconcileHookRuntimeFiles({
+    const devRes = reconcileManagedRuntimeFiles({
       pluginDir: projectRoot,
       hooksJsonText: hooksRaw,
-      hookScriptText: scriptRaw
+      hookScriptText: scriptRaw,
+      serverCoreText: coreRaw
     });
     assert.equal(devRes.reconciled, false);
     assert.equal(devRes.reason, 'dev-repo');
@@ -240,9 +250,15 @@ test('build-release.mjs creates valid cross-platform ZIP with matching SHA-256',
   const expectedSha = readFileSync(shaPath, 'utf8').trim().split(/\s+/)[0];
   const actualSha = createHash('sha256').update(bytes).digest('hex');
   assert.equal(actualSha, expectedSha);
+  assert.ok(bytes.length < 800 * 1024, `compressed release ZIP should be < 800 KB, got ${bytes.length}`);
 
-  const latin = bytes.toString('latin1');
-  for (const entry of ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'hooks.json', 'dist/server.mjs', 'dist/turn-duration-hook.mjs', 'dist/usage-app.html']) {
-    assert.ok(latin.includes(`agy-usage-stats-v${pkg.version}/${entry}`), `ZIP missing ${entry}`);
+  const extractDir = mkdtempSync(join(tmpdir(), 'agy-rel-extract-'));
+  try {
+    const extracted = extractZipBuffer(bytes, extractDir);
+    for (const entry of ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'hooks.json', 'dist/server.mjs', 'dist/server-core.mjs', 'dist/turn-duration-hook.mjs', 'dist/usage-app.html']) {
+      assert.ok(existsSync(join(extracted, entry)), `extracted ZIP missing ${entry}`);
+    }
+  } finally {
+    rmSync(extractDir, { recursive: true, force: true });
   }
 });

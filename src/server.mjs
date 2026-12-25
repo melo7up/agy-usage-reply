@@ -1,67 +1,18 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
-import { getDefaultAppDataDir, usageDashboard } from '../lib/analytics.mjs';
-import { atomicWriteJson } from '../lib/atomic-fs.mjs';
-import { reconcileHookRuntimeFiles } from '../lib/installer.mjs';
+import { getDefaultAppDataDir } from '../lib/analytics.mjs';
 import { RANGE_PRESETS } from '../lib/dashboard.mjs';
-import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
-import { CURRENCIES, PRICING_MODES, TOKEN_UNITS, createPreferencesStore } from '../lib/preferences.mjs';
-import { createExchangeRateStore, createPricingStore } from '../lib/pricing.mjs';
-import { createUpdateStore } from '../lib/updater.mjs';
+import { reconcileManagedRuntimeFiles } from '../lib/installer.mjs';
+import { CURRENCIES, PRICING_MODES, TOKEN_UNITS } from '../lib/preferences.mjs';
 
 const APP_URI = 'ui://agy-usage-stats/overview.html';
 const SERVER_NAME = 'agy-usage-stats';
-const FALLBACK_VERSION = typeof __AGY_PLUGIN_VERSION__ !== 'undefined' ? __AGY_PLUGIN_VERSION__ : '1.0.0';
-const HOST_LOCALE_FILE = 'host-locale.json';
-
-function normalizeLocale(value) {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return /^zh(?:[-_]|$)/i.test(trimmed) ? 'zh' : 'en';
-}
-
-function titleForLanguage(lang) {
-  return lang === 'zh' ? '用量统计' : 'Usage';
-}
-
-function detectSystemLanguage(env = process.env) {
-  for (const key of ['LC_ALL', 'LC_MESSAGES', 'LANG']) {
-    const raw = typeof env?.[key] === 'string' ? env[key].trim() : '';
-    if (!raw || /^(?:C|POSIX)(?:\.|$)/i.test(raw)) continue;
-    const detected = normalizeLocale(raw);
-    if (detected) return detected;
-  }
-  const fallback = Intl.DateTimeFormat().resolvedOptions().locale || 'en';
-  return normalizeLocale(fallback) || 'en';
-}
-
-function createHostLocaleStore(directory) {
-  const filePath = join(directory, HOST_LOCALE_FILE);
-  return {
-    get() {
-      try {
-        if (!existsSync(filePath)) return null;
-        const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
-        return normalizeLocale(parsed?.lang);
-      } catch {
-        return null;
-      }
-    },
-    set(lang) {
-      const normalized = normalizeLocale(lang) || 'en';
-      if (this.get() === normalized && existsSync(filePath)) return normalized;
-      atomicWriteJson(filePath, { lang: normalized });
-      return normalized;
-    }
-  };
-}
 
 function buildOpenToolMeta(title) {
   return {
@@ -94,15 +45,11 @@ function parseArgs(argv) {
   return opts;
 }
 
-function readPluginVersion(dir) {
+function readOptionalFile(filePath) {
   try {
-    const manifestPath = join(dir, 'plugin.json');
-    if (!existsSync(manifestPath)) return FALLBACK_VERSION;
-    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    const ver = typeof parsed?.version === 'string' ? parsed.version.trim() : '';
-    return ver || FALLBACK_VERSION;
+    return existsSync(filePath) ? readFileSync(filePath, 'utf8') : null;
   } catch {
-    return FALLBACK_VERSION;
+    return null;
   }
 }
 
@@ -117,50 +64,43 @@ const appDataDir = resolve(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir(
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const pluginDir = resolve(cleanPathArg(cli.pluginDir) || join(scriptDir, '..'));
 const releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
-const runningVersion = readPluginVersion(pluginDir);
-
-// Backfill hook files if a previous self-updater (e.g. v1.0.0) only overwrote legacy RUNTIME_FILES.
-try {
-  if (typeof __AGY_HOOKS_JSON__ === 'string' && typeof __AGY_HOOK_BUNDLE__ === 'string') {
-    reconcileHookRuntimeFiles({
-      pluginDir,
-      hooksJsonText: __AGY_HOOKS_JSON__,
-      hookScriptText: __AGY_HOOK_BUNDLE__
-    });
-  }
-} catch {}
 const htmlPath = resolve(
   cleanPathArg(cli.htmlPath) ||
   cleanPathArg(process.env.USAGE_STATS_APP_HTML) ||
   join(scriptDir, 'usage-app.html')
 );
+const coreModulePath = join(scriptDir, 'server-core.mjs');
 
-const prefsStore = createPreferencesStore(dataDir);
-const pricingStore = createPricingStore(dataDir);
-const fxStore = createExchangeRateStore(dataDir);
-const localeStore = createHostLocaleStore(dataDir);
-const updateStore = createUpdateStore({
-  dataDir,
-  pluginDir,
-  currentVersion: runningVersion,
-  offline,
-  ...(releaseApiUrl ? { releaseApiUrl } : {})
-});
-let currentLang = localeStore.get() || detectSystemLanguage();
-const initialTitle = titleForLanguage(currentLang);
+// Backfill files missing after an older self-updater (e.g. v1.0.0) overwrote only legacy RUNTIME_FILES.
+try {
+  reconcileManagedRuntimeFiles({
+    pluginDir,
+    hooksJsonText: typeof __AGY_HOOKS_JSON__ === 'string' ? __AGY_HOOKS_JSON__ : undefined,
+    hookScriptText: typeof __AGY_HOOK_BUNDLE__ === 'string' ? __AGY_HOOK_BUNDLE__ : undefined,
+    serverCoreText: typeof __AGY_SERVER_CORE_BUNDLE__ === 'string' ? __AGY_SERVER_CORE_BUNDLE__ : undefined
+  });
+} catch {}
 
-const delay = ms => new Promise(res => {
-  const timer = setTimeout(res, ms);
-  timer.unref?.();
-});
-
-// Sync latest official model pricing and check plugin updates on startup without blocking MCP handshake.
-let bootPricingPromise = null;
-if (!offline) {
-  bootPricingPromise = pricingStore.refreshSafe({ force: true });
-  bootPricingPromise.finally(() => { bootPricingPromise = null; });
-  void updateStore.checkSafe({ force: false });
+let coreSeq = 0;
+async function loadCore({ skipBootNetwork = false } = {}) {
+  const url = `${pathToFileURL(coreModulePath).href}?v=${++coreSeq}`;
+  const mod = await import(url);
+  if (typeof mod?.createServerCore !== 'function') {
+    throw new Error('server-core.mjs missing createServerCore export');
+  }
+  return mod.createServerCore({
+    appDataDir,
+    dataDir,
+    pluginDir,
+    htmlPath,
+    releaseApiUrl,
+    offline,
+    skipBootNetwork
+  });
 }
+
+let activeCore = await loadCore();
+const initialTitle = activeCore.getTitle();
 
 const rangeSchema = z.enum(RANGE_PRESETS).optional();
 const currencySchema = z.enum(CURRENCIES).optional();
@@ -183,52 +123,9 @@ const appQueryInputSchema = {
   refreshFx: z.boolean().optional().describe('是否强制刷新美元兑人民币汇率')
 };
 
-async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
-  const input = args && typeof args === 'object' ? args : {};
-  if (isApp && input.persist) {
-    prefsStore.set({
-      range: input.range,
-      currency: input.currency,
-      tokenUnit: input.tokenUnit,
-      pricingMode: input.pricingMode
-    });
-  }
-  if (!offline) {
-    if (input.force === true) {
-      await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4000)]);
-    } else if (!bootPricingPromise && pricingStore.isStale()) {
-      void pricingStore.refreshSafe({ force: false });
-    }
-  }
-  const effectiveCurrency = input.currency || prefsStore.get().currency;
-  if (!offline && (effectiveCurrency === 'CNY' || input.refreshFx)) {
-    if (input.refreshFx === true) {
-      await fxStore.refresh({ force: true }).catch(() => {});
-    } else if (fxStore.isStale()) {
-      void fxStore.refresh({ force: false }).catch(() => {});
-    }
-  }
-  if (!offline && updateStore.isStale()) {
-    void updateStore.checkSafe({ force: false });
-  }
-  const payload = buildOverviewPayload({
-    appDataDir,
-    dataDir,
-    pricingStore,
-    fxStore,
-    prefsStore,
-    query: input
-  });
-  payload.update = updateStore.getState();
-  return {
-    content: [{ type: 'text', text: formatOverviewTextSummary(payload) }],
-    structuredContent: payload
-  };
-}
-
 const server = new McpServer({
   name: SERVER_NAME,
-  version: runningVersion
+  version: activeCore.version
 });
 
 const openTool = registerAppTool(
@@ -240,7 +137,7 @@ const openTool = registerAppTool(
     inputSchema: overviewInputSchema,
     _meta: buildOpenToolMeta(initialTitle)
   },
-  async args => handleOverviewQuery(args, { isApp: false })
+  async args => activeCore.handleOverviewQuery(args, { isApp: false })
 );
 
 registerAppTool(
@@ -257,18 +154,13 @@ registerAppTool(
     }
   },
   async args => {
-    const nextLang = normalizeLocale(args?.locale) || 'en';
-    try { localeStore.set(nextLang); } catch {}
-    const updated = nextLang !== currentLang;
-    if (updated) {
-      currentLang = nextLang;
-      const nextTitle = titleForLanguage(currentLang);
-      openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
+    const res = activeCore.syncLocale(args?.locale);
+    if (res.updated) {
+      openTool.update({ title: res.title, _meta: buildOpenToolMeta(res.title) });
     }
-    const title = titleForLanguage(currentLang);
     return {
-      content: [{ type: 'text', text: title }],
-      structuredContent: { lang: currentLang, title, updated }
+      content: [{ type: 'text', text: res.title }],
+      structuredContent: res
     };
   }
 );
@@ -284,7 +176,7 @@ registerAppTool(
       ui: { visibility: ['app'] }
     }
   },
-  async args => handleOverviewQuery(args, { isApp: true })
+  async args => activeCore.handleOverviewQuery(args, { isApp: true })
 );
 
 registerAppTool(
@@ -301,23 +193,7 @@ registerAppTool(
       ui: { visibility: ['app'] }
     }
   },
-  async args => {
-    const input = args && typeof args === 'object' ? args : {};
-    const state = input.dismissVersion !== undefined
-      ? updateStore.dismissVersion(input.dismissVersion)
-      : await updateStore.checkSafe({ force: input.force === true });
-    const summary = state.requiresRestart
-      ? `已更新至 v${state.appliedVersion}，请刷新 MCP 或重启 Antigravity 生效`
-      : state.hasUpdate
-        ? `发现新版本 v${state.latestVersion}`
-        : state.status === 'offline'
-          ? '离线模式，未检查更新'
-          : state.error || `当前已是最新版本 v${state.currentVersion}`;
-    return {
-      content: [{ type: 'text', text: summary }],
-      structuredContent: state
-    };
-  }
+  async args => activeCore.checkUpdate(args)
 );
 
 registerAppTool(
@@ -334,84 +210,58 @@ registerAppTool(
     }
   },
   async args => {
+    const prevHooks = readOptionalFile(join(pluginDir, 'hooks.json'));
+    const prevMcp = readOptionalFile(join(pluginDir, 'mcp_config.json'));
     try {
-      const state = await updateStore.applyUpdate({
-        expectedVersion: args?.version,
-        onBeforeWrite: pinHtmlTemplate
+      const state = await activeCore.applyUpdate(args, {
+        onBeforeWrite: () => activeCore.pinHtmlTemplate()
       });
-      return {
-        content: [{ type: 'text', text: `已更新至 v${state.appliedVersion}，请在 MCP Servers 设置中刷新 agy-usage-stats_usage-stats 或重启 Antigravity 以生效。` }],
-        structuredContent: state
-      };
+      const nextHooks = readOptionalFile(join(pluginDir, 'hooks.json'));
+      const nextMcp = readOptionalFile(join(pluginDir, 'mcp_config.json'));
+      const manifestChanged = prevHooks !== nextHooks || prevMcp !== nextMcp;
+
+      try {
+        const nextCore = await loadCore({ skipBootNetwork: true });
+        activeCore = nextCore;
+        const nextTitle = nextCore.getTitle();
+        openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
+        const appliedVersion = state.appliedVersion || nextCore.version;
+        const hotState = {
+          ...nextCore.getUpdateState(),
+          status: 'applied',
+          appliedVersion,
+          currentVersion: appliedVersion,
+          hasUpdate: false,
+          hotReloaded: true,
+          requiresRestart: manifestChanged
+        };
+        const msg = manifestChanged
+          ? `已更新至 v${appliedVersion}。检测到插件配置有变更，请在左侧「插件」页关闭并重新开启 Usage（或重启 Antigravity）以加载新配置。`
+          : `已更新至 v${appliedVersion} 并即时生效，重新打开「用量统计」即可加载最新界面，无需重启 Antigravity。`;
+        return {
+          content: [{ type: 'text', text: msg }],
+          structuredContent: hotState
+        };
+      } catch {
+        const fallbackState = {
+          ...state,
+          hotReloaded: false,
+          requiresRestart: true
+        };
+        return {
+          content: [{ type: 'text', text: `已更新至 v${state.appliedVersion}，请在左侧「插件」页关闭并重新开启 Usage，或重启 Antigravity 以生效。` }],
+          structuredContent: fallbackState
+        };
+      }
     } catch (err) {
       return {
         isError: true,
         content: [{ type: 'text', text: err?.message || '更新失败' }],
-        structuredContent: updateStore.getState()
+        structuredContent: activeCore.getUpdateState()
       };
     }
   }
 );
-
-let cachedHtmlTemplate = null;
-let htmlTemplatePinned = false;
-
-function pinHtmlTemplate() {
-  try {
-    readHtmlTemplate();
-  } catch {}
-  htmlTemplatePinned = true;
-}
-
-function readHtmlTemplate() {
-  if (htmlTemplatePinned && cachedHtmlTemplate) {
-    return cachedHtmlTemplate.text;
-  }
-  let stamp = '';
-  try {
-    const st = statSync(htmlPath);
-    stamp = `${st.mtimeMs}:${st.size}`;
-  } catch {}
-  if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {
-    return cachedHtmlTemplate.text;
-  }
-  const text = readFileSync(htmlPath, 'utf8');
-  cachedHtmlTemplate = { path: htmlPath, stamp, text };
-  return text;
-}
-
-function serializeInlineJson(value) {
-  return JSON.stringify(value)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('>', '\\u003e')
-    .replaceAll('&', '\\u0026')
-    .replaceAll('\u2028', '\\u2028')
-    .replaceAll('\u2029', '\\u2029');
-}
-
-function renderAppHtml() {
-  const title = titleForLanguage(currentLang);
-  let html = readHtmlTemplate()
-    .replace('<title>Usage</title>', () => `<title>${title}</title>`)
-    .replace('<h1 id="us-title">Usage</h1>', () => `<h1 id="us-title">${title}</h1>`);
-  if (html.includes('/*__INITIAL_BOOTSTRAP__*/null')) {
-    let bootstrapJson = 'null';
-    try {
-      const payload = buildOverviewPayload({
-        appDataDir,
-        dataDir,
-        pricingStore,
-        fxStore,
-        prefsStore,
-        query: {}
-      });
-      payload.update = updateStore.getState();
-      bootstrapJson = serializeInlineJson(payload);
-    } catch {}
-    html = html.replace('/*__INITIAL_BOOTSTRAP__*/null', () => bootstrapJson);
-  }
-  return html;
-}
 
 registerAppResource(
   server,
@@ -424,7 +274,7 @@ registerAppResource(
     }
   },
   async () => {
-    const html = renderAppHtml();
+    const html = activeCore.renderAppHtml();
     return {
       contents: [
         {
@@ -444,8 +294,6 @@ const transport = new StdioServerTransport();
 await server.connect(transport);
 
 const warmupTimer = setTimeout(() => {
-  try {
-    usageDashboard(appDataDir, { cacheDir: dataDir });
-  } catch {}
+  activeCore.warmup();
 }, 0);
 warmupTimer.unref?.();

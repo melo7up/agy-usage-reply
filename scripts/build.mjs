@@ -67,7 +67,24 @@ const hookBytes = readFileSync(join(distDir, 'turn-duration-hook.mjs')).byteLeng
 const hooksJsonText = readFileSync(join(root, 'hooks.json'), 'utf8');
 const hookBundleText = readFileSync(join(distDir, 'turn-duration-hook.mjs'), 'utf8');
 
-// 3. Bundle MCP stdio server (zero runtime node_modules dependency).
+// 3. Bundle hot-reloadable server core (zero MCP SDK dependency).
+await esbuild.build({
+  entryPoints: [join(root, 'src', 'server-core.mjs')],
+  bundle: true,
+  outfile: join(distDir, 'server-core.mjs'),
+  format: 'esm',
+  platform: 'node',
+  target: ['node22'],
+  external: ['node:*'],
+  define: versionDefine,
+  minify: false,
+  legalComments: 'none'
+});
+
+const coreBytes = readFileSync(join(distDir, 'server-core.mjs')).byteLength;
+const serverCoreBundleText = readFileSync(join(distDir, 'server-core.mjs'), 'utf8');
+
+// 4. Bundle thin MCP stdio server shell (zero runtime node_modules dependency).
 await esbuild.build({
   entryPoints: [join(root, 'src', 'server.mjs')],
   bundle: true,
@@ -79,7 +96,8 @@ await esbuild.build({
   define: {
     ...versionDefine,
     __AGY_HOOKS_JSON__: JSON.stringify(hooksJsonText),
-    __AGY_HOOK_BUNDLE__: JSON.stringify(hookBundleText)
+    __AGY_HOOK_BUNDLE__: JSON.stringify(hookBundleText),
+    __AGY_SERVER_CORE_BUNDLE__: JSON.stringify(serverCoreBundleText)
   },
   banner: {
     js: "import { createRequire as __usCreateRequire } from 'node:module'; const require = __usCreateRequire(import.meta.url);"
@@ -89,4 +107,4 @@ await esbuild.build({
 });
 
 const serverBytes = readFileSync(join(distDir, 'server.mjs')).byteLength;
-console.log(`Built dist/usage-app.html (${(htmlBytes / 1024).toFixed(1)} KB), dist/server.mjs (${(serverBytes / 1024).toFixed(1)} KB), and dist/turn-duration-hook.mjs (${(hookBytes / 1024).toFixed(1)} KB)`);
+console.log(`Built dist/usage-app.html (${(htmlBytes / 1024).toFixed(1)} KB), dist/server.mjs (${(serverBytes / 1024).toFixed(1)} KB), dist/server-core.mjs (${(coreBytes / 1024).toFixed(1)} KB), and dist/turn-duration-hook.mjs (${(hookBytes / 1024).toFixed(1)} KB)`);

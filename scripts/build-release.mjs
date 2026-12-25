@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(process.argv[2] || join(root, 'release'));
@@ -28,6 +29,7 @@ const RELEASE_FILES = [
   'assets/logo.svg',
   'rules/AGENTS.md',
   'dist/server.mjs',
+  'dist/server-core.mjs',
   'dist/turn-duration-hook.mjs',
   'dist/usage-app.html'
 ];
@@ -57,21 +59,25 @@ let offset = 0;
 
 for (const rel of RELEASE_FILES) {
   const data = readFileSync(join(root, rel));
+  const compressed = deflateRawSync(data, { level: 9 });
+  const useDeflate = compressed.length < data.length;
+  const payload = useDeflate ? compressed : data;
+  const method = useDeflate ? 8 : 0;
   const filename = Buffer.from(prefix + rel, 'utf8');
   const crc = crc32(data);
   const isExec = EXECUTABLE_FILES.has(rel);
   const externalAttrs = ((isExec ? 0o100755 : 0o100644) << 16) >>> 0;
 
-  // Local file header (stored, method 0, UTF-8 flag 0x0800)
+  // Local file header (DEFLATE when smaller, otherwise STORE; UTF-8 flag 0x0800)
   const local = Buffer.alloc(30);
   local.writeUInt32LE(0x04034b50, 0);
   local.writeUInt16LE(20, 4); // version needed
   local.writeUInt16LE(0x0800, 6); // general purpose bit flag (UTF-8)
-  local.writeUInt16LE(0, 8); // compression method: store
+  local.writeUInt16LE(method, 8); // compression method
   local.writeUInt16LE(0, 10); // mod time
   local.writeUInt16LE(33, 12); // mod date
   local.writeUInt32LE(crc, 14);
-  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(payload.length, 18);
   local.writeUInt32LE(data.length, 22);
   local.writeUInt16LE(filename.length, 26);
   local.writeUInt16LE(0, 28); // extra len
@@ -82,11 +88,10 @@ for (const rel of RELEASE_FILES) {
   cd.writeUInt16LE((3 << 8) | 20, 4); // version made by: Unix (3), PKZIP 2.0
   cd.writeUInt16LE(20, 6); // version needed
   cd.writeUInt16LE(0x0800, 8); // UTF-8
-  cd.writeUInt16LE(0, 10); // store
-  cd.writeUInt16LE(0, 12); // mod time
-  cd.writeUInt16LE(33, 14); // mod date
+  cd.writeUInt16LE(method, 10);
+  cd.writeUInt32LE(0, 12); // mod time/date
   cd.writeUInt32LE(crc, 16);
-  cd.writeUInt32LE(data.length, 20);
+  cd.writeUInt32LE(payload.length, 20);
   cd.writeUInt32LE(data.length, 24);
   cd.writeUInt16LE(filename.length, 28);
   cd.writeUInt16LE(0, 30); // extra len
@@ -96,9 +101,9 @@ for (const rel of RELEASE_FILES) {
   cd.writeUInt32LE(externalAttrs, 38);
   cd.writeUInt32LE(offset, 42);
 
-  locals.push(local, filename, data);
+  locals.push(local, filename, payload);
   central.push(cd, filename);
-  offset += local.length + filename.length + data.length;
+  offset += local.length + filename.length + payload.length;
 }
 
 const directory = Buffer.concat(central);

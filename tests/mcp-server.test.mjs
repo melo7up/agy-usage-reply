@@ -538,20 +538,22 @@ test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTM
       });
       assert.equal(applyRes.isError, undefined);
       assert.equal(applyRes.structuredContent?.status, 'applied');
-      assert.equal(applyRes.structuredContent?.requiresRestart, true);
+      assert.equal(applyRes.structuredContent?.hotReloaded, true);
+      assert.equal(applyRes.structuredContent?.requiresRestart, false);
+      assert.equal(applyRes.structuredContent?.currentVersion, targetVer);
       assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, targetVer);
       assert.equal(JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8')).version, targetVer);
       assert.ok(existsSync(join(installed.destination, 'hooks.json')));
       assert.ok(existsSync(join(installed.destination, 'dist', 'turn-duration-hook.mjs')));
+      assert.ok(existsSync(join(installed.destination, 'dist', 'server-core.mjs')));
 
-      // Old running server must still return pinned old HTML with requiresRestart in bootstrap
+      // Hot-reloaded server serves updated HTML immediately without restarting child1
       const htmlAfter = (await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
-      assert.ok(!htmlAfter.includes(marker), 'old process must pin previous HTML template');
+      assert.ok(htmlAfter.includes(marker), 'hot-reloaded server must serve updated HTML without restart');
       const bootstrapMatch = htmlAfter.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/);
       assert.ok(bootstrapMatch);
       const bootstrap = JSON.parse(bootstrapMatch[1]);
-      assert.equal(bootstrap?.update?.requiresRestart, true);
-      assert.equal(bootstrap?.update?.appliedVersion, targetVer);
+      assert.equal(bootstrap?.update?.currentVersion, targetVer);
     } finally {
       child1.kill('SIGTERM');
     }

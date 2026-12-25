@@ -309,3 +309,97 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
     rmSync(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('createUpdateStore retries zip timeout, falls back to assetDigest if .sha256 times out, and formats timeout errors', async () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'agy-updater-retry-'));
+  try {
+    const installed = installPlugin({ source: projectRoot, home: fakeHome, platform: 'darwin' });
+    const currentVer = installed.version;
+    const targetVer = '99.5.0';
+    const zipBytes = buildPluginZipFromWorkspace(targetVer);
+    const zipSha = createHash('sha256').update(zipBytes).digest('hex');
+
+    let zipAttempts = 0;
+    const retryStore = createUpdateStore({
+      dataDir: installed.dataDir,
+      pluginDir: installed.destination,
+      currentVersion: currentVer,
+      retryDelayMs: 0,
+      fetcher: async url => {
+        if (String(url).includes('/releases/latest')) {
+          return new Response(JSON.stringify({
+            tag_name: `v${targetVer}`,
+            name: `Release v${targetVer}`,
+            assets: [
+              {
+                name: `agy-usage-stats-v${targetVer}.zip`,
+                size: zipBytes.length,
+                digest: `sha256:${zipSha}`,
+                browser_download_url: `https://github.com/melo7up/agy-usage-reply/releases/download/v${targetVer}/agy-usage-stats-v${targetVer}.zip`
+              },
+              {
+                name: `agy-usage-stats-v${targetVer}.zip.sha256`,
+                size: 96,
+                browser_download_url: `https://github.com/melo7up/agy-usage-reply/releases/download/v${targetVer}/agy-usage-stats-v${targetVer}.zip.sha256`
+              }
+            ]
+          }), { status: 200 });
+        }
+        if (String(url).endsWith('.zip')) {
+          zipAttempts++;
+          if (zipAttempts === 1) {
+            const err = new Error('The operation was aborted due to timeout');
+            err.name = 'TimeoutError';
+            throw err;
+          }
+          return new Response(zipBytes, { status: 200 });
+        }
+        if (String(url).endsWith('.sha256')) {
+          const err = new Error('The operation was aborted due to timeout');
+          err.name = 'TimeoutError';
+          throw err;
+        }
+        return new Response('nope', { status: 404 });
+      }
+    });
+
+    await retryStore.check({ force: true });
+    const applied = await retryStore.applyUpdate({ expectedVersion: targetVer });
+    assert.equal(zipAttempts, 2);
+    assert.equal(applied.appliedVersion, targetVer);
+
+    // Persistent timeout produces clear Chinese message
+    const timeoutHome = mkdtempSync(join(tmpdir(), 'agy-updater-to-'));
+    try {
+      const installed2 = installPlugin({ source: projectRoot, home: timeoutHome, platform: 'darwin' });
+      const timeoutStore = createUpdateStore({
+        dataDir: installed2.dataDir,
+        pluginDir: installed2.destination,
+        currentVersion: installed2.version,
+        retryDelayMs: 0,
+        fetcher: async url => {
+          if (String(url).includes('/releases/latest')) {
+            return new Response(JSON.stringify({
+              tag_name: `v${targetVer}`,
+              assets: [{
+                name: `agy-usage-stats-v${targetVer}.zip`,
+                size: zipBytes.length,
+                digest: `sha256:${zipSha}`,
+                browser_download_url: `https://github.com/melo7up/agy-usage-reply/releases/download/v${targetVer}/agy-usage-stats-v${targetVer}.zip`
+              }]
+            }), { status: 200 });
+          }
+          const err = new Error('The operation was aborted due to timeout');
+          err.name = 'TimeoutError';
+          throw err;
+        }
+      });
+      await timeoutStore.check({ force: true });
+      await assert.rejects(() => timeoutStore.applyUpdate({ expectedVersion: targetVer }), /下载更新包失败（请求超时/);
+    } finally {
+      rmSync(timeoutHome, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});

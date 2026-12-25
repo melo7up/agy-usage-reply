@@ -225,6 +225,17 @@ html, body {
   background: color-mix(in srgb, var(--us-primary) 17%, var(--us-card));
 }
 
+.us-btn-updated {
+  border-color: color-mix(in srgb, var(--us-success) 42%, var(--us-border));
+  background: color-mix(in srgb, var(--us-success) 10%, var(--us-card));
+  color: var(--us-success);
+}
+
+.us-btn-updated:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--us-success) 58%, var(--us-border));
+  background: color-mix(in srgb, var(--us-success) 16%, var(--us-card));
+}
+
 .us-update-dot {
   width: 6px;
   height: 6px;

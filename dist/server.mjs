@@ -2990,7 +2990,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve5.call(this, root, ref);
+      let _sch = resolve4.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -3017,7 +3017,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve5(root, ref) {
+    function resolve4(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3881,7 +3881,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve5(baseURI, relativeURI, options) {
+    function resolve4(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -3917,50 +3917,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative2, options, skipNormalization) {
+    function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse3(serialize(base, options), options);
-        relative2 = parse3(serialize(relative2, options), options);
+        relative = parse3(serialize(relative, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative2.scheme) {
-        target.scheme = relative2.scheme;
-        target.userinfo = relative2.userinfo;
-        target.host = relative2.host;
-        target.port = relative2.port;
-        target.path = removeDotSegments(relative2.path || "");
-        target.query = relative2.query;
+      if (!options.tolerant && relative.scheme) {
+        target.scheme = relative.scheme;
+        target.userinfo = relative.userinfo;
+        target.host = relative.host;
+        target.port = relative.port;
+        target.path = removeDotSegments(relative.path || "");
+        target.query = relative.query;
       } else {
-        if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
-          target.userinfo = relative2.userinfo;
-          target.host = relative2.host;
-          target.port = relative2.port;
-          target.path = removeDotSegments(relative2.path || "");
-          target.query = relative2.query;
+        if (relative.userinfo !== void 0 || relative.host !== void 0 || relative.port !== void 0) {
+          target.userinfo = relative.userinfo;
+          target.host = relative.host;
+          target.port = relative.port;
+          target.path = removeDotSegments(relative.path || "");
+          target.query = relative.query;
         } else {
-          if (!relative2.path) {
+          if (!relative.path) {
             target.path = base.path;
-            if (relative2.query !== void 0) {
-              target.query = relative2.query;
+            if (relative.query !== void 0) {
+              target.query = relative.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative2.path[0] === "/") {
-              target.path = removeDotSegments(relative2.path);
+            if (relative.path[0] === "/") {
+              target.path = removeDotSegments(relative.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative2.path;
+                target.path = "/" + relative.path;
               } else if (!base.path) {
-                target.path = relative2.path;
+                target.path = relative.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative2.query;
+            target.query = relative.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3968,7 +3968,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative2.fragment;
+      target.fragment = relative.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -4272,7 +4272,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve5,
+      resolve: resolve4,
       resolveComponent,
       equal,
       serialize,
@@ -7262,10 +7262,10 @@ var require_dist = __commonJS({
 });
 
 // src/server.mjs
-import { existsSync as existsSync7, readFileSync as readFileSync6, statSync as statSync3 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname3, join as join7, resolve as resolve4 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname as dirname2, join as join5, resolve as resolve3 } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -15966,7 +15966,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve5) {
+function isRecursive(inst, stack, resolve4) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -15976,7 +15976,7 @@ function isRecursive(inst, stack, resolve5) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve5);
+      const answer = isRecursive(child, stack, resolve4);
       if (answer > result)
         result = answer;
     }
@@ -15987,7 +15987,7 @@ function isRecursive(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve4) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -16051,7 +16051,7 @@ function isRecursive(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve4 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -27942,21 +27942,21 @@ function visit(schema, fnOrHandlers) {
     const h = fnOrHandlers[node2._zod.def.type];
     return h ? h(node2, rewritten) : node2;
   };
-  const cache3 = /* @__PURE__ */ new Map();
+  const cache = /* @__PURE__ */ new Map();
   function run(s) {
-    const cached2 = cache3.get(s);
+    const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
         type: "lazy",
-        getter: () => cache3.get(s)
+        getter: () => cache.get(s)
       });
     }
     if (cached2 !== void 0)
       return cached2;
-    cache3.set(s, RESOLVING);
+    cache.set(s, RESOLVING);
     const inner = mapInner(s);
     const mapped = fn(inner, inner !== s);
-    cache3.set(s, mapped);
+    cache.set(s, mapped);
     return mapped;
   }
   function mapInner(s) {
@@ -34534,7 +34534,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+        await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -34551,7 +34551,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve4, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -34629,7 +34629,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve5(parseResult.data);
+            resolve4(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -34891,12 +34891,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve4, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve5, interval);
+      const timeoutId = setTimeout(resolve4, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -36036,7 +36036,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+      await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -36700,12 +36700,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve5) => {
+    return new Promise((resolve4) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve5();
+        resolve4();
       } else {
-        this._stdout.once("drain", resolve5);
+        this._stdout.once("drain", resolve4);
       }
     });
   }
@@ -36801,1080 +36801,19 @@ function atomicWriteJson(filePath, data, opts = {}) {
 import { createRequire } from "node:module";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-
-// lib/protobuf.mjs
-function fields(bytes) {
-  const data = Buffer.from(bytes || []);
-  const result = /* @__PURE__ */ new Map();
-  let offset = 0;
-  const varint = () => {
-    let value = 0n;
-    for (let shift = 0n; shift < 70n && offset < data.length; shift += 7n) {
-      const byte = data[offset++];
-      value |= BigInt(byte & 127) << shift;
-      if (!(byte & 128)) return value;
-    }
-    throw new Error("Invalid protobuf varint");
-  };
-  while (offset < data.length) {
-    const key = Number(varint());
-    const number4 = key >>> 3;
-    const wire = key & 7;
-    if (!number4) throw new Error("Invalid protobuf field");
-    let value;
-    if (wire === 0) value = Number(BigInt.asIntN(64, varint()));
-    else if ([1, 2, 5].includes(wire)) {
-      const length = wire === 2 ? Number(varint()) : wire === 1 ? 8 : 4;
-      if (length < 0 || offset + length > data.length) throw new Error("Truncated protobuf");
-      value = data.subarray(offset, offset + length);
-      offset += length;
-    } else throw new Error("Unsupported protobuf wire type");
-    if (!result.has(number4)) result.set(number4, []);
-    result.get(number4).push(value);
-  }
-  return result;
-}
-var first = (map2, number4, fallback = null) => map2.get(number4)?.[0] ?? fallback;
-var nested = (map2, number4) => fields(first(map2, number4));
-var string4 = (map2, number4) => Buffer.from(first(map2, number4, [])).toString("utf8");
-function milliseconds(bytes) {
-  if (!bytes) return null;
-  const map2 = fields(bytes);
-  return first(map2, 1, 0) * 1e3 + first(map2, 2, 0) / 1e6;
-}
-
-// lib/database.mjs
 var DatabaseSync;
 try {
   ({ DatabaseSync } = process.getBuiltinModule?.("node:sqlite") || (typeof import.meta?.url === "string" && import.meta.url.startsWith("file:") ? createRequire(import.meta.url)("node:sqlite") : typeof __require === "function" ? __require("node:sqlite") : {}));
 } catch {
 }
-var cache = /* @__PURE__ */ new Map();
-var KNOWN_MODEL_ENUMS = /* @__PURE__ */ new Map([
-  [342, "GPT-OSS 120B (Medium)"],
-  [1016, "Gemini 3.1 Pro (High)"],
-  [1026, "Claude Opus 4.6 (Thinking)"],
-  [1035, "Claude Sonnet 4.6 (Thinking)"],
-  [1071, "Gemini 3.6 Flash (High)"],
-  [1132, "Gemini 3.5 Flash (High)"],
-  [1298, "Gemini 3.7 Flash"],
-  [1318, "Gemini 3.8 Flash (High)"],
-  [1319, "Gemini 3.8 Flash (Medium)"],
-  [1320, "Gemini 3.8 Flash"],
-  [1401, "Claude Opus 5.5 (Medium)"],
-  [1402, "Claude Opus 5.5 (High)"],
-  [1417, "Gemini Argon (High)"],
-  [1418, "Gemini Argon (Medium)"],
-  [1419, "Gemini Argon (Low)"],
-  [1427, "Gemini Carbon (High)"],
-  [1437, "Gemini Carbon (Medium)"],
-  [1525, "Gemini Hydrogen (High)"],
-  [1526, "Gemini Hydrogen (Medium)"],
-  [1527, "Gemini Hydrogen (Low)"],
-  [1528, "Gemini Hydrogen (XHigh)"],
-  [1530, "Gemini Hydrogen (High)"],
-  [1531, "Gemini Hydrogen (XHigh)"],
-  [1532, "Gemini Neon (High)"],
-  [1533, "Gemini Neon (Medium)"],
-  [1535, "Gemini Neon (XHigh)"],
-  [1537, "Orchestrator (Neon)"],
-  [1667, "Orchestrator (Carbon)"],
-  [1668, "Orchestrator (Argon)"],
-  [1669, "Gemini Hydrogen (Orchestrator)"]
-]);
-function decodeGeneration(bytes) {
-  const generation = fields(bytes);
-  const chat = nested(generation, 1);
-  const plannerConfig = nested(generation, 3);
-  const planExecute = nested(plannerConfig, 60);
-  const usage = nested(chat, 4);
-  const start = nested(chat, 9);
-  const context = nested(start, 10);
-  const breakdown = nested(context, 3);
-  const modelEnum = first(chat, 3, 0) || null;
-  const executionModelEnum = first(planExecute, 1, 0) || null;
-  return {
-    executionId: string4(generation, 4),
-    error: string4(generation, 5),
-    stepIndices: (generation.get(2) || []).flatMap((value) => {
-      if (typeof value === "number") return [value];
-      const indices = [];
-      let index = 0, shift = 0;
-      for (const byte of value) {
-        index |= (byte & 127) << shift;
-        if (byte & 128) shift += 7;
-        else {
-          indices.push(index);
-          index = 0;
-          shift = 0;
-        }
-      }
-      return indices;
-    }),
-    modelName: string4(chat, 21) || string4(chat, 19),
-    modelEnum,
-    executionModelEnum,
-    role: executionModelEnum ? modelEnum === executionModelEnum ? "execution" : "planner" : "",
-    providerInputTokens: usage.has(2) || usage.has(5) ? first(usage, 2, 0) + first(usage, 5, 0) : null,
-    inputTokens: first(usage, 2, 0),
-    cacheReadTokens: first(usage, 5, 0),
-    outputTokens: first(usage, 3, 0),
-    thinkingTokens: first(usage, 9, 0),
-    responseTokens: first(usage, 10, 0),
-    requestId: (() => {
-      for (const entryBytes of chat.get(20) || []) {
-        const entry = fields(entryBytes);
-        if (string4(entry, 1) === "request_id") return string4(entry, 2);
-      }
-      return "";
-    })(),
-    retries: first(chat, 14, 0),
-    retryErrors: (chat.get(17) || []).map((entryBytes) => string4(fields(entryBytes), 3)).filter(Boolean),
-    ttftMs: milliseconds(first(chat, 11)),
-    streamingMs: milliseconds(first(chat, 12)),
-    context: first(context, 4, 0) > 0 ? {
-      usedTokens: first(context, 1, 0),
-      maxTokens: first(context, 4),
-      categories: (breakdown.get(1) || []).map((groupBytes, index) => {
-        const group = fields(groupBytes);
-        const children = (group.get(5) || []).map((childBytes) => {
-          const child = fields(childBytes);
-          return { label: string4(child, 1), tokens: first(child, 3, 0) };
-        });
-        return { key: `group-${index}`, label: string4(group, 1), tokens: first(group, 4, 0), children, tone: "active" };
-      })
-    } : null
-  };
-}
-function estimateTextTokens(text = "") {
-  if (!text) return 0;
-  let cjk = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code >= 19968 && code <= 40959 || code >= 13312 && code <= 19903 || code >= 12288 && code <= 12351 || code >= 65280 && code <= 65519) cjk++;
-  }
-  const other = text.length - cjk;
-  return Math.ceil(cjk * 1.15 + other / 3.8);
-}
-function decodeCheckpointTokens(stepPayload) {
-  if (!stepPayload || !stepPayload.length) return 0;
-  try {
-    const payload = fields(stepPayload);
-    const cp = nested(payload, 30);
-    if (!cp || !cp.size) return 0;
-    const summary = string4(cp, 5);
-    let tokens = estimateTextTokens(summary);
-    for (const reqBuf of cp.get(30) || []) {
-      if (typeof reqBuf === "number") continue;
-      const reqText = string4(fields(reqBuf), 1);
-      tokens += estimateTextTokens(reqText);
-    }
-    const artifactCount = (cp.get(14) || []).length;
-    tokens += Math.min(artifactCount, 200) * 35;
-    return tokens > 0 ? Math.max(500, tokens) : 0;
-  } catch {
-    return 0;
-  }
-}
-function classifyCheckpoint(stepPayload, { status = null, hasStatus = false, hasPayload = true } = {}) {
-  if (!hasPayload) {
-    return { isCompaction: !hasStatus || status === 3 || status === 5, summaryTokens: 0 };
-  }
-  if (stepPayload && stepPayload.length) {
-    try {
-      const payload = fields(stepPayload);
-      const cp = nested(payload, 30);
-      if (cp && cp.size) {
-        if (string4(cp, 5)) {
-          return { isCompaction: true, summaryTokens: decodeCheckpointTokens(stepPayload) };
-        }
-        return { isCompaction: false, summaryTokens: 0 };
-      }
-      if (hasStatus && status === 5) {
-        return { isCompaction: true, summaryTokens: 0 };
-      }
-      return { isCompaction: false, summaryTokens: 0 };
-    } catch {
-      return { isCompaction: false, summaryTokens: 0 };
-    }
-  }
-  if (hasStatus && status === 5) {
-    return { isCompaction: true, summaryTokens: 0 };
-  }
-  return { isCompaction: false, summaryTokens: 0 };
-}
-function fieldString(map2, number4) {
-  const val = first(map2, number4);
-  return val && typeof val !== "number" ? Buffer.from(val).toString("utf8") : "";
-}
-function parseWorkspaceUri(uri = "") {
-  const raw = String(uri || "").trim();
-  if (!raw) return null;
-  let path = raw;
-  if (/^file:\/\//i.test(path)) {
-    path = path.replace(/^file:\/\//i, "");
-    if (/^localhost\//i.test(path)) path = path.slice("localhost".length);
-  } else if (/^vscode-remote:\/\//i.test(path)) {
-    path = path.replace(/^vscode-remote:\/\/[^/]*/i, "");
-  }
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-  }
-  path = path.replace(/\\/g, "/");
-  if (/^\/[a-zA-Z]:(?:\/|$)/.test(path)) path = path.slice(1);
-  if (path.length > 1) path = path.replace(/\/+$/, "");
-  if (!path) return null;
-  const segments = path.split("/").filter(Boolean);
-  const name = segments.at(-1) || path;
-  return { name, path };
-}
-function decodeWorkspaceMetadata(bytes) {
-  if (!bytes || !bytes.length) return null;
-  try {
-    const root = fields(bytes);
-    for (const buf of root.get(1) || []) {
-      if (!buf || typeof buf === "number" || !buf.length) continue;
-      try {
-        const w = fields(buf);
-        const parsed = parseWorkspaceUri(fieldString(w, 1) || fieldString(w, 2));
-        if (parsed) return parsed;
-      } catch {
-      }
-    }
-  } catch {
-  }
-  return null;
-}
-function readDatabase(appDataDir2, conversationId, { force = false } = {}) {
-  const dbPath = join(appDataDir2, "conversations", `${conversationId}.db`);
-  if (!DatabaseSync || !existsSync(dbPath)) return null;
-  const stamp = [dbPath, `${dbPath}-wal`].map((p) => {
-    try {
-      const s = statSync(p);
-      return `${s.mtimeMs}:${s.size}`;
-    } catch {
-      return "";
-    }
-  }).join("|");
-  const cached2 = cache.get(dbPath);
-  if (!force && cached2?.stamp === stamp) return cached2.value;
-  let db;
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true });
-    db.exec("PRAGMA query_only=ON; PRAGMA busy_timeout=1000;");
-    const generations = [];
-    const coveredSteps = /* @__PURE__ */ new Set();
-    const coveredRequestIds = /* @__PURE__ */ new Set();
-    for (const row of db.prepare("SELECT idx, data FROM gen_metadata ORDER BY idx").all()) {
-      try {
-        const g = { index: row.idx, ...decodeGeneration(row.data) };
-        generations.push(g);
-        for (const si of g.stepIndices || []) coveredSteps.add(si);
-        if (g.requestId) coveredRequestIds.add(g.requestId);
-      } catch {
-      }
-    }
-    const genModelsByStep = [];
-    for (const g of generations) {
-      const resolved = g.modelName || KNOWN_MODEL_ENUMS.get(g.modelEnum);
-      if (!resolved) continue;
-      const maxStep = Array.isArray(g.stepIndices) && g.stepIndices.length ? Math.max(...g.stepIndices) : -1;
-      genModelsByStep.push({ step: maxStep, genIndex: g.index, modelEnum: g.modelEnum || null, modelName: resolved });
-    }
-    const resolvePrecedingModel = (stepIdx, modelEnum) => {
-      let best = null, matchingEnum = null;
-      const later = (a, b) => !b || a.step > b.step || a.step === b.step && a.genIndex > b.genIndex;
-      for (const item of genModelsByStep) {
-        if (item.step < 0 || item.step >= stepIdx) continue;
-        if (later(item, best)) best = item;
-        if (modelEnum && item.modelEnum === modelEnum && later(item, matchingEnum)) matchingEnum = item;
-      }
-      return matchingEnum?.modelName || KNOWN_MODEL_ENUMS.get(modelEnum) || best?.modelName || "";
-    };
-    const times = /* @__PURE__ */ new Map();
-    const checkpointSteps = [];
-    const checkpointRequests = [];
-    const checkpointRows = [];
-    const cols = db.prepare("PRAGMA table_info(steps)").all().map((col) => col.name);
-    const hasStepType = cols.includes("step_type");
-    const hasStatus = cols.includes("status");
-    const hasPayload = cols.includes("step_payload");
-    const stepQuery = hasStepType ? `SELECT idx, step_type${hasStatus ? ", status" : ""}, metadata FROM steps ORDER BY idx` : "SELECT idx, metadata FROM steps ORDER BY idx";
-    for (const row of db.prepare(stepQuery).all()) {
-      try {
-        const f = fields(row.metadata);
-        const createdMs = milliseconds(first(f, 1));
-        const viewableMs = milliseconds(first(f, 6));
-        const finishedMs = milliseconds(first(f, 7));
-        const completedMs = milliseconds(first(f, 8));
-        const startedMs = milliseconds(first(f, 32));
-        times.set(row.idx, { createdMs, viewableMs, finishedMs, completedMs, startedMs });
-        if (hasStepType && row.step_type === 23) {
-          checkpointRows.push({
-            idx: row.idx,
-            status: hasStatus ? row.status : null,
-            metaFields: f,
-            createdMs,
-            finishedMs,
-            completedMs,
-            startedMs
-          });
-        }
-      } catch {
-        if (hasStepType && row.step_type === 23) {
-          checkpointRows.push({
-            idx: row.idx,
-            status: hasStatus ? row.status : null,
-            metaFields: null,
-            createdMs: null,
-            finishedMs: null,
-            completedMs: null,
-            startedMs: null
-          });
-        }
-      }
-    }
-    let latestCheckpoint = null;
-    const payloadStmt = hasPayload && checkpointRows.length ? db.prepare("SELECT step_payload FROM steps WHERE idx = ?") : null;
-    for (const row of checkpointRows) {
-      let stepPayload = null;
-      if (payloadStmt) {
-        try {
-          stepPayload = payloadStmt.get(row.idx)?.step_payload ?? null;
-        } catch {
-        }
-      }
-      const { isCompaction, summaryTokens } = classifyCheckpoint(stepPayload, {
-        status: row.status,
-        hasStatus,
-        hasPayload
-      });
-      if (isCompaction) {
-        checkpointSteps.push(row.idx);
-        if (!hasStatus || row.status === 3) {
-          latestCheckpoint = { stepIndex: row.idx, summaryTokens };
-        }
-      }
-      const f = row.metaFields;
-      if (f && !coveredSteps.has(row.idx)) {
-        const usage9 = f.has(9) ? nested(f, 9) : null;
-        const hasUsage9 = Boolean(
-          usage9 && usage9.size && (first(usage9, 2, 0) > 0 || first(usage9, 3, 0) > 0 || first(usage9, 5, 0) > 0)
-        );
-        const usage = hasUsage9 ? usage9 : nested(nested(f, 28), 2);
-        if (usage && usage.size) {
-          const modelEnum = first(usage, 1, 0) || null;
-          const inputTokens = first(usage, 2, 0);
-          const outputTokens = first(usage, 3, 0);
-          const cacheReadTokens = first(usage, 5, 0);
-          const thinkingTokens = first(usage, 9, 0);
-          const responseTokens = first(usage, 10, 0);
-          const requestId = string4(usage, 7) || string4(usage, 11) || string4(f, 35) || "";
-          if ((inputTokens > 0 || outputTokens > 0 || cacheReadTokens > 0) && (!requestId || !coveredRequestIds.has(requestId))) {
-            const endMs = row.completedMs ?? row.finishedMs;
-            const startAnchorMs = Number.isFinite(row.createdMs) ? row.createdMs : row.startedMs;
-            const durationMs = Number.isFinite(startAnchorMs) && Number.isFinite(endMs) && endMs >= startAnchorMs ? endMs - startAnchorMs : null;
-            const modelName = resolvePrecedingModel(row.idx, modelEnum);
-            if (requestId) coveredRequestIds.add(requestId);
-            checkpointRequests.push({
-              stepIndex: row.idx,
-              modelEnum,
-              modelName,
-              requestId,
-              timestampMs: Number.isFinite(startAnchorMs) ? startAnchorMs : Number.isFinite(endMs) ? endMs : null,
-              durationMs,
-              inputTokens,
-              cacheReadTokens,
-              outputTokens,
-              thinkingTokens,
-              responseTokens,
-              isCompaction
-            });
-          }
-        }
-      }
-    }
-    let workspace = null;
-    try {
-      const metaRow = db.prepare("SELECT data FROM trajectory_metadata_blob WHERE id = 'main'").get();
-      if (metaRow?.data) workspace = decodeWorkspaceMetadata(metaRow.data);
-    } catch {
-    }
-    const value = { generations, times, checkpointSteps, latestCheckpoint, checkpointRequests, workspace };
-    cache.set(dbPath, { stamp, value });
-    if (cache.size > 64) cache.delete(cache.keys().next().value);
-    return value;
-  } catch {
-    return null;
-  } finally {
-    try {
-      db?.close();
-    } catch {
-    }
-  }
-}
 
 // lib/dashboard.mjs
-var DAY_DURATION_MS = 864e5;
 var RANGE_PRESETS = Object.freeze(["7d", "today", "24h", "yesterday", "week", "month", "30d", "all", "custom"]);
-function modelIdentity(label = "") {
-  const raw = String(label || "").trim();
-  const effort = raw.match(/\((low|medium|high|xhigh|extra\s+high|max|minimal|thinking)\)|[-_\s](low|medium|high|xhigh|extra\s+high|max|minimal)$/i);
-  const depth = (effort?.[1] || effort?.[2] || "").toLowerCase().replace(/^extra\s+high$/, "xhigh");
-  const orch = raw.match(/^orchestrator(?:\s*\(([^)]+)\)|\s+(.+))?$/i);
-  if (orch) {
-    const tail = (orch[1] || orch[2] || "").replace(/\([^)]*\)/g, "").replace(/\s+(low|medium|high|xhigh|extra\s+high|max|minimal|thinking)$/i, "").trim().toLowerCase();
-    if (/claude/i.test(tail)) {
-      const norm = tail.replace(/\s+/g, "-").replace(/(claude-(?:opus|sonnet|haiku)-\d+)\.(\d+)/, "$1-$2");
-      return { id: `orchestrator-${norm}`, effort: depth };
-    }
-    const g4 = tail.match(/(?:gemini[\s-]*4[\s-]*)?(neon|carbon|argon|hydrogen|helium)$/);
-    const variant = g4 ? g4[1] : tail.replace(/\s+/g, "-");
-    const id2 = !variant || variant === "carbon" ? "gemini-pro-orchestrator" : `gemini-pro-orchestrator-${variant}`;
-    return { id: id2, effort: depth };
-  }
-  let id = raw.toLowerCase().replace(/\([^)]*\)/g, "").trim().replace(/\s+/g, "-").replace(/-(low|medium|high|xhigh|extra-high|max|minimal)$/, "");
-  id = id.replace(/(claude-(?:opus|sonnet|haiku)-\d+)\.(\d+)/, "$1-$2");
-  id = id.replace(/^gemini-4-(?=[a-z])/, "gemini-");
-  return { id, effort: depth };
-}
-function formatYmd(ms) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function dateRange(preset = "7d", now = Date.now(), custom2 = {}) {
-  const end = new Date(now);
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  let resolvedPreset = RANGE_PRESETS.includes(preset) ? preset : "7d";
-  let startMs;
-  let endMs = now;
-  if (resolvedPreset === "today") {
-    startMs = +start;
-  } else if (resolvedPreset === "24h") {
-    startMs = now - DAY_DURATION_MS;
-  } else if (resolvedPreset === "yesterday") {
-    endMs = +start;
-    start.setDate(start.getDate() - 1);
-    startMs = +start;
-  } else if (resolvedPreset === "week") {
-    start.setDate(start.getDate() - (start.getDay() + 6) % 7);
-    startMs = +start;
-  } else if (resolvedPreset === "month") {
-    start.setDate(1);
-    startMs = +start;
-  } else if (resolvedPreset === "30d") {
-    start.setDate(start.getDate() - 29);
-    startMs = +start;
-  } else if (resolvedPreset === "custom") {
-    const a = Date.parse(`${custom2?.start || ""}T00:00:00`);
-    const bDate = /* @__PURE__ */ new Date(`${custom2?.end || ""}T00:00:00`);
-    if (!Number.isFinite(a) || !Number.isFinite(+bDate)) {
-      resolvedPreset = "7d";
-      startMs = now - 7 * DAY_DURATION_MS;
-    } else {
-      bDate.setDate(bDate.getDate() + 1);
-      if (a < +bDate) {
-        startMs = a;
-        endMs = +bDate;
-      } else {
-        const until = new Date(a);
-        until.setDate(until.getDate() + 1);
-        startMs = +/* @__PURE__ */ new Date(`${custom2.end}T00:00:00`);
-        endMs = +until;
-      }
-    }
-  } else if (resolvedPreset === "all") {
-    startMs = Number.isFinite(custom2?.oldestTimestamp) ? custom2.oldestTimestamp : 0;
-  } else {
-    startMs = now - 7 * DAY_DURATION_MS;
-  }
-  return {
-    preset: resolvedPreset,
-    start: startMs,
-    end: endMs,
-    startDate: formatYmd(startMs),
-    endDate: formatYmd(resolvedPreset === "custom" || resolvedPreset === "yesterday" ? Math.max(startMs, endMs - 1) : endMs),
-    oldestTimestamp: Number.isFinite(custom2?.oldestTimestamp) ? custom2.oldestTimestamp : null
-  };
-}
-function isBufferedTailFlush(outputTokens, streamingMs, durationMs) {
-  return Boolean(
-    durationMs > 0 && streamingMs != null && streamingMs < 1500 && streamingMs / durationMs < 0.06 && outputTokens >= 500
-  );
-}
-function resolveRequestSpeed({ outputTokens, ttftMs, streamingMs, durationMs } = {}) {
-  const outTok = Number.isFinite(outputTokens) ? outputTokens : 0;
-  const resolvedDurationMs = durationMs != null ? durationMs : ttftMs != null && streamingMs != null ? ttftMs + streamingMs : null;
-  const bufferedTail = isBufferedTailFlush(outTok, streamingMs, resolvedDurationMs);
-  const isStreamed = Boolean(
-    streamingMs != null && streamingMs >= 500 && outTok >= 20 && !bufferedTail
-  );
-  const tpsDurationMs = isStreamed ? streamingMs : resolvedDurationMs;
-  const tps = tpsDurationMs != null && tpsDurationMs > 0 ? Number((outTok * 1e3 / tpsDurationMs).toFixed(1)) : null;
-  const wholeTps = resolvedDurationMs != null && resolvedDurationMs > 0 ? Number((outTok * 1e3 / resolvedDurationMs).toFixed(1)) : null;
-  const tpsMode = tps == null ? null : isStreamed ? "stream" : "whole";
-  return { durationMs: resolvedDurationMs, tpsDurationMs, tps, wholeTps, tpsMode, isStreamed };
-}
-function isAuxiliaryRequest(r) {
-  return Boolean(r && (r.kind === "compaction" || r.role === "compaction" || r.kind === "checkpoint" || r.role === "checkpoint"));
-}
-function robustPeakTps(rows, { minStreamMs = 3e3, minOutputTokens = 100, iqrFactor = 1.5, minSamplesForFence = 5 } = {}) {
-  if (!Array.isArray(rows) || !rows.length) return null;
-  const valid = [];
-  for (const r of rows) {
-    if (!r || isAuxiliaryRequest(r)) continue;
-    const outTok = Number(r.outputTokens);
-    if (!(outTok > 0)) continue;
-    const fullDur = Number.isFinite(r.durationMs) && r.durationMs > 0 ? r.durationMs : r.ttftMs != null && r.streamingMs != null && r.ttftMs + r.streamingMs > 0 ? r.ttftMs + r.streamingMs : null;
-    const bufferedTail = (r.tpsMode === "stream" || r.tpsMode == null && r.tpsDurationMs != null && r.streamingMs != null && r.tpsDurationMs === r.streamingMs) && isBufferedTailFlush(outTok, r.streamingMs, fullDur);
-    const tpsMode = bufferedTail ? "whole" : r.tpsMode;
-    const speedDur = bufferedTail ? fullDur : r.tpsDurationMs > 0 ? r.tpsDurationMs : fullDur;
-    if (!(speedDur > 0)) continue;
-    const wholeTps = Number.isFinite(r.wholeTps) && r.wholeTps > 0 ? r.wholeTps : fullDur > 0 ? Number((outTok * 1e3 / fullDur).toFixed(1)) : null;
-    const tps = bufferedTail ? wholeTps : Number.isFinite(r.tps) ? r.tps : outTok * 1e3 / speedDur;
-    if (!(tps > 0) || !Number.isFinite(tps)) continue;
-    valid.push({ outputTokens: outTok, streamingMs: r.streamingMs, tpsMode, tps, wholeTps });
-  }
-  if (!valid.length) return null;
-  const sustained = valid.filter(
-    (r) => r.streamingMs != null && r.streamingMs >= minStreamMs && r.outputTokens >= minOutputTokens && r.tpsMode !== "whole"
-  );
-  const pool = sustained.length ? sustained : valid;
-  const maxOf = (list) => {
-    let peak = -Infinity;
-    for (const item of list) if (item.tps > peak) peak = item.tps;
-    return Number.isFinite(peak) ? peak : null;
-  };
-  if (pool.length < minSamplesForFence) return maxOf(pool);
-  const sorted = pool.map((r) => r.tps).sort((a, b) => a - b);
-  const quantile = (p) => {
-    const pos = (sorted.length - 1) * p;
-    const lo = Math.floor(pos);
-    const hi = Math.ceil(pos);
-    return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
-  };
-  const q1 = quantile(0.25);
-  const q3 = quantile(0.75);
-  const fence = Math.max(q3 + iqrFactor * (q3 - q1), q3 * 1.25);
-  const accepted = pool.filter((r) => r.tps <= fence || r.wholeTps != null && r.wholeTps >= r.tps * 0.5);
-  return accepted.length ? maxOf(accepted) : sorted.at(-1);
-}
-function summarizeRequests(requests, range, catalog = []) {
-  const selected = requests.filter(
-    (r) => Number.isFinite(r.timestampMs) && r.timestampMs >= range.start && r.timestampMs < range.end
-  );
-  const models = /* @__PURE__ */ new Map();
-  const modelRows = /* @__PURE__ */ new Map();
-  const emptyModel = (id) => ({
-    id,
-    requests: 0,
-    success: 0,
-    errors: 0,
-    tokens: 0,
-    inputTokens: 0,
-    cacheReadTokens: 0,
-    outputTokens: 0,
-    cost: 0,
-    priced: 0,
-    output: 0,
-    duration: 0,
-    peakTps: null
-  });
-  for (const model of catalog) {
-    const { id } = modelIdentity(model.modelId || model.label);
-    if (!models.has(id)) models.set(id, emptyModel(id));
-  }
-  let tokens = 0, inputTokens = 0, cacheReadTokens = 0, outputTokens = 0;
-  let cost = 0, priced = 0, success2 = 0, errors = 0;
-  const points = Array.from({ length: 32 }, () => ({ tokens: 0, requests: 0, cost: 0 }));
-  const width = Math.max(1, range.end - range.start);
-  for (const r of selected) {
-    const { id } = modelIdentity(r.model);
-    if (!models.has(id)) models.set(id, emptyModel(id));
-    const m = models.get(id);
-    const inTok = r.inputTokens || 0;
-    const cacheTok = r.cacheReadTokens || 0;
-    const outTok = r.outputTokens || 0;
-    const count = inTok + cacheTok + outTok;
-    m.requests++;
-    m.tokens += count;
-    m.inputTokens += inTok;
-    m.cacheReadTokens += cacheTok;
-    m.outputTokens += outTok;
-    tokens += count;
-    inputTokens += inTok;
-    cacheReadTokens += cacheTok;
-    outputTokens += outTok;
-    if (r.status === "success") {
-      success2++;
-      m.success++;
-    }
-    if (r.status === "error") {
-      errors++;
-      m.errors++;
-    }
-    if (r.costUsd != null) {
-      cost += r.costUsd;
-      priced++;
-      m.cost += r.costUsd;
-      m.priced++;
-    }
-    if (!isAuxiliaryRequest(r)) {
-      const fullDur = r.durationMs > 0 ? r.durationMs : r.ttftMs != null && r.streamingMs != null && r.ttftMs + r.streamingMs > 0 ? r.ttftMs + r.streamingMs : null;
-      const bufferedTail = (r.tpsMode === "stream" || r.tpsMode == null && r.tpsDurationMs != null && r.streamingMs != null && r.tpsDurationMs === r.streamingMs) && isBufferedTailFlush(outTok, r.streamingMs, fullDur);
-      const speedDur = bufferedTail ? fullDur : r.tpsDurationMs > 0 ? r.tpsDurationMs : fullDur;
-      if (speedDur > 0 && outTok > 0) {
-        m.output += outTok;
-        m.duration += speedDur;
-      }
-      if (!modelRows.has(id)) modelRows.set(id, []);
-      modelRows.get(id).push(r);
-    }
-    const idx = Math.min(31, Math.max(0, Math.floor((r.timestampMs - range.start) / width * 32)));
-    points[idx].tokens += count;
-    points[idx].requests++;
-    points[idx].cost += r.costUsd || 0;
-  }
-  const totalIn = inputTokens + cacheReadTokens;
-  const cacheHitPercent = totalIn > 0 ? Number((cacheReadTokens / totalIn * 100).toFixed(1)) : null;
-  return {
-    requests: selected,
-    tokens,
-    inputTokens,
-    cacheReadTokens,
-    outputTokens,
-    cacheHitPercent,
-    cost: priced ? cost : selected.length ? null : 0,
-    priced,
-    success: success2,
-    errors,
-    points,
-    models: [...models.values()].map((m) => {
-      const mIn = m.inputTokens + m.cacheReadTokens;
-      const rows = modelRows.get(m.id);
-      return {
-        ...m,
-        peakTps: rows ? robustPeakTps(rows) : null,
-        cacheHitPercent: mIn > 0 ? Number((m.cacheReadTokens / mIn * 100).toFixed(1)) : null,
-        cost: m.priced ? m.cost : null,
-        avgTps: m.duration ? Number((m.output * 1e3 / m.duration).toFixed(1)) : null
-      };
-    }).sort((a, b) => b.tokens - a.tokens || a.id.localeCompare(b.id))
-  };
-}
-function distributionModels(models, limit = 5) {
-  const active = models.filter((model) => model.tokens > 0 || Number.isFinite(model.cost) && model.cost > 0);
-  const entries = active.slice(0, limit).map((model) => ({
-    id: model.id,
-    tokens: model.tokens,
-    cost: Number.isFinite(model.cost) ? model.cost : null
-  }));
-  const rest = active.slice(limit);
-  const priced = rest.filter((model) => Number.isFinite(model.cost));
-  if (rest.length) {
-    entries.push({
-      id: "__other__",
-      tokens: rest.reduce((sum, model) => sum + model.tokens, 0),
-      cost: priced.length ? priced.reduce((sum, model) => sum + model.cost, 0) : null
-    });
-  }
-  return entries;
-}
-function projectIdentity(request) {
-  const trimmedPath = String(request?.projectPath || "").trim().replace(/\\/g, "/");
-  const rawPath = trimmedPath.length > 1 ? trimmedPath.replace(/\/+$/, "") : trimmedPath;
-  const rawName = String(request?.projectName || "").trim();
-  if (!rawPath && !rawName) {
-    return { id: "__unassigned__", name: "", path: "", unassigned: true };
-  }
-  const name = rawName || rawPath.split("/").filter(Boolean).pop() || rawPath;
-  const id = rawPath ? /^[a-zA-Z]:(?:\/|$)/.test(rawPath) ? rawPath.toLowerCase() : rawPath : name;
-  return { id, name, path: rawPath, unassigned: false };
-}
-function summarizeProjects(requests = []) {
-  const byProject = /* @__PURE__ */ new Map();
-  for (const r of Array.isArray(requests) ? requests : []) {
-    if (!r) continue;
-    const ident = projectIdentity(r);
-    let entry = byProject.get(ident.id);
-    if (!entry) {
-      entry = {
-        id: ident.id,
-        name: ident.name,
-        displayName: ident.name,
-        path: ident.path,
-        unassigned: ident.unassigned,
-        requests: 0,
-        conversations: 0,
-        _convIds: /* @__PURE__ */ new Set(),
-        _activeDays: /* @__PURE__ */ new Set(),
-        tokens: 0,
-        inputTokens: 0,
-        cacheReadTokens: 0,
-        outputTokens: 0,
-        cost: 0,
-        priced: 0,
-        lastActiveMs: null
-      };
-      byProject.set(ident.id, entry);
-    }
-    const inTok = r.inputTokens || 0;
-    const cacheTok = r.cacheReadTokens || 0;
-    const outTok = r.outputTokens || 0;
-    entry.requests += 1;
-    entry.inputTokens += inTok;
-    entry.cacheReadTokens += cacheTok;
-    entry.outputTokens += outTok;
-    entry.tokens += inTok + cacheTok + outTok;
-    if (Number.isFinite(r.costUsd)) {
-      entry.cost += r.costUsd;
-      entry.priced += 1;
-    }
-    const convId = String(r.conversationId || "").trim();
-    if (convId) entry._convIds.add(convId);
-    if (Number.isFinite(r.timestampMs)) {
-      if (entry.lastActiveMs == null || r.timestampMs > entry.lastActiveMs) entry.lastActiveMs = r.timestampMs;
-      entry._activeDays.add(formatYmd(r.timestampMs));
-    }
-  }
-  const list = [...byProject.values()];
-  const nameCounts = /* @__PURE__ */ new Map();
-  for (const entry of list) {
-    if (entry.unassigned || !entry.name) continue;
-    nameCounts.set(entry.name, (nameCounts.get(entry.name) || 0) + 1);
-  }
-  return list.map((entry) => {
-    const totalIn = entry.inputTokens + entry.cacheReadTokens;
-    let displayName = entry.name;
-    if (!entry.unassigned && (nameCounts.get(entry.name) || 0) > 1 && entry.path) {
-      const segs = entry.path.split("/").filter(Boolean);
-      if (segs.length >= 2) displayName = `${segs[segs.length - 2]}/${entry.name}`;
-    }
-    return {
-      id: entry.id,
-      name: entry.name,
-      displayName,
-      path: entry.path,
-      unassigned: entry.unassigned,
-      requests: entry.requests,
-      conversations: entry._convIds.size,
-      activeDays: entry._activeDays.size,
-      tokens: entry.tokens,
-      inputTokens: entry.inputTokens,
-      cacheReadTokens: entry.cacheReadTokens,
-      outputTokens: entry.outputTokens,
-      cost: entry.priced ? entry.cost : null,
-      priced: entry.priced,
-      cacheHitPercent: totalIn > 0 ? Number((entry.cacheReadTokens / totalIn * 100).toFixed(1)) : null,
-      lastActiveMs: entry.lastActiveMs
-    };
-  }).sort((a, b) => b.tokens - a.tokens || b.requests - a.requests || (b.cost || 0) - (a.cost || 0) || a.displayName.localeCompare(b.displayName));
-}
 
 // lib/analytics.mjs
-var DASHBOARD_CACHE_TTL_MS = 0;
-var DB_FILE_NAME_RE = /^[\w-]+\.db$/;
-var DB_CACHE_VERSION = 3;
-var DB_CACHE_FLUSH_INTERVAL_MS = 3e5;
-var ARCHIVE_MEM_TTL_MS = 3e5;
 var ARCHIVE_RETENTION_MS = 90 * 864e5;
-var ARCHIVE_MAX_REQUESTS = 2e4;
 function getDefaultAppDataDir() {
   return process.env.ANTIGRAVITY_APP_DATA_DIR || join2(homedir(), ".gemini", "antigravity");
-}
-function requestEvents(database, conversationId) {
-  const projectName = database?.workspace?.name || "";
-  const projectPath = database?.workspace?.path || "";
-  const generations = (database?.generations || []).filter((g) => g.modelName || g.error || g.outputTokens);
-  const knownExecutionEnum = generations.find((g) => g.executionModelEnum)?.executionModelEnum || null;
-  const genEvents = generations.map((g) => {
-    const times = g.stepIndices.map((index) => database.times.get(index)).filter(Boolean);
-    const created = times.map((t) => t.createdMs).filter(Number.isFinite);
-    const timestampMs = created.length ? Math.min(...created) : null;
-    const role = g.role || (knownExecutionEnum && g.modelEnum ? g.modelEnum === knownExecutionEnum ? "execution" : "planner" : "");
-    const { durationMs, tpsDurationMs, tps, wholeTps, tpsMode } = resolveRequestSpeed({
-      outputTokens: g.outputTokens,
-      ttftMs: g.ttftMs,
-      streamingMs: g.streamingMs
-    });
-    const stepIndex = g.stepIndices.reduce((firstIdx, idx) => Number.isInteger(idx) && (firstIdx == null || idx < firstIdx) ? idx : firstIdx, null);
-    return {
-      stepIndex,
-      id: g.requestId || `${g.executionId}:${g.index}:${timestampMs}:${g.modelName}`,
-      conversationId,
-      projectName,
-      projectPath,
-      timestampMs,
-      model: g.modelName,
-      role,
-      inputTokens: g.inputTokens,
-      cacheReadTokens: g.cacheReadTokens,
-      outputTokens: g.outputTokens,
-      cacheHitPercent: g.inputTokens + g.cacheReadTokens > 0 ? Number((g.cacheReadTokens / (g.inputTokens + g.cacheReadTokens) * 100).toFixed(1)) : null,
-      thinkingTokens: g.thinkingTokens,
-      responseTokens: g.responseTokens,
-      ttftMs: g.ttftMs,
-      streamingMs: g.streamingMs,
-      durationMs,
-      tpsDurationMs,
-      tps,
-      wholeTps,
-      tpsMode,
-      error: g.error || "",
-      status: g.error ? "error" : g.outputTokens > 0 ? "success" : "recorded",
-      retries: g.retries,
-      retryErrors: g.retryErrors || []
-    };
-  });
-  const checkpointEvents = (database?.checkpointRequests || []).map((cp) => {
-    const isCompaction = cp.isCompaction !== false;
-    const { durationMs, tpsDurationMs, tps, wholeTps, tpsMode } = resolveRequestSpeed({
-      outputTokens: cp.outputTokens,
-      ttftMs: null,
-      streamingMs: null,
-      durationMs: cp.durationMs
-    });
-    const inputTokens = cp.inputTokens || 0;
-    const cacheReadTokens = cp.cacheReadTokens || 0;
-    const outputTokens = cp.outputTokens || 0;
-    const totalIn = inputTokens + cacheReadTokens;
-    return {
-      stepIndex: cp.stepIndex,
-      id: cp.requestId || `checkpoint:${conversationId}:${cp.stepIndex}:${cp.timestampMs || 0}`,
-      conversationId,
-      projectName,
-      projectPath,
-      timestampMs: cp.timestampMs ?? null,
-      model: cp.modelName,
-      role: isCompaction ? "compaction" : "checkpoint",
-      kind: isCompaction ? "compaction" : "checkpoint",
-      inputTokens,
-      cacheReadTokens,
-      outputTokens,
-      cacheHitPercent: totalIn > 0 ? Number((cacheReadTokens / totalIn * 100).toFixed(1)) : null,
-      thinkingTokens: cp.thinkingTokens || 0,
-      responseTokens: cp.responseTokens || 0,
-      ttftMs: null,
-      streamingMs: null,
-      durationMs,
-      tpsDurationMs,
-      tps,
-      wholeTps,
-      tpsMode,
-      error: "",
-      status: outputTokens > 0 ? "success" : "recorded",
-      retries: 0,
-      retryErrors: []
-    };
-  });
-  if (!checkpointEvents.length) return genEvents;
-  return genEvents.concat(checkpointEvents).sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0) || (a.stepIndex ?? 0) - (b.stepIndex ?? 0));
-}
-var cache2 = null;
-var fileEventsCache = /* @__PURE__ */ new Map();
-var fileCacheKey = "";
-var loadedDiskDirs = /* @__PURE__ */ new Set();
-var diskDirtyDirs = /* @__PURE__ */ new Set();
-var diskFlushAt = /* @__PURE__ */ new Map();
-var archiveMemCache = /* @__PURE__ */ new Map();
-function fileStamp(filePath) {
-  try {
-    const s = statSync2(filePath);
-    return `${s.mtimeMs}:${s.size}`;
-  } catch {
-    return "";
-  }
-}
-function dbStamp(dbPath) {
-  return [dbPath, `${dbPath}-wal`].map(fileStamp).join("|");
-}
-function normalizeArchivedEvent(record2) {
-  if (!record2) return record2;
-  const isStreamTimed = record2.tpsMode === "stream" || record2.tpsMode == null && record2.tpsDurationMs != null && record2.streamingMs != null && record2.tpsDurationMs === record2.streamingMs;
-  if (!isStreamTimed) return record2;
-  const durationMs = record2.durationMs != null ? record2.durationMs : record2.ttftMs != null && record2.streamingMs != null ? record2.ttftMs + record2.streamingMs : null;
-  if (!isBufferedTailFlush(record2.outputTokens, record2.streamingMs, durationMs)) return record2;
-  const speed = resolveRequestSpeed({
-    outputTokens: record2.outputTokens,
-    ttftMs: record2.ttftMs,
-    streamingMs: record2.streamingMs,
-    durationMs
-  });
-  return {
-    ...record2,
-    durationMs: speed.durationMs,
-    tpsDurationMs: speed.tpsDurationMs,
-    tps: speed.tps,
-    wholeTps: record2.wholeTps ?? speed.wholeTps,
-    tpsMode: speed.tpsMode
-  };
-}
-function loadDbEventsCache(cacheDir, convDir) {
-  if (!cacheDir || loadedDiskDirs.has(cacheDir)) return;
-  loadedDiskDirs.add(cacheDir);
-  const cachePath = join2(cacheDir, "db-events-cache.json");
-  try {
-    const parsed = JSON.parse(readFileSync(cachePath, "utf8"));
-    if (parsed?.version !== DB_CACHE_VERSION || !parsed.files || typeof parsed.files !== "object") return;
-    for (const [name, entry] of Object.entries(parsed.files)) {
-      if (!DB_FILE_NAME_RE.test(name)) continue;
-      if (typeof entry?.stamp !== "string" || !Array.isArray(entry?.events)) continue;
-      let valid = true;
-      const events = [];
-      for (const r of entry.events) {
-        if (!r || typeof r !== "object" || typeof r.id !== "string" || typeof r.conversationId !== "string" || !Array.isArray(r.retryErrors)) {
-          valid = false;
-          break;
-        }
-        events.push(normalizeArchivedEvent(r));
-      }
-      if (!valid) continue;
-      fileEventsCache.set(join2(convDir, name), { stamp: entry.stamp, events });
-    }
-  } catch {
-  }
-}
-function saveDbEventsCache(cacheDir, convDir, activeFileNames) {
-  if (!cacheDir) return;
-  const cachePath = join2(cacheDir, "db-events-cache.json");
-  const files = {};
-  for (const name of activeFileNames) {
-    const entry = fileEventsCache.get(join2(convDir, name));
-    if (entry) files[name] = entry;
-  }
-  try {
-    atomicWriteFile(cachePath, JSON.stringify({ version: DB_CACHE_VERSION, files }), {
-      encoding: "utf8",
-      mode: 384,
-      dirMode: 448
-    });
-    diskDirtyDirs.delete(cacheDir);
-    diskFlushAt.set(cacheDir, Date.now());
-  } catch {
-  }
-}
-function mergeUsageArchive(cacheDir, parsedIds, liveEvents, now) {
-  if (!cacheDir) return [];
-  const path = join2(cacheDir, "usage-history-cache.json");
-  let previous = "", archived = [];
-  try {
-    previous = readFileSync(path, "utf8");
-    const records2 = JSON.parse(previous);
-    if (Array.isArray(records2)) {
-      archived = records2.filter((r) => r && typeof r.id === "string" && typeof r.conversationId === "string" && Array.isArray(r.retryErrors)).map(normalizeArchivedEvent);
-    }
-  } catch {
-  }
-  const cutoff = now - ARCHIVE_RETENTION_MS;
-  const retained = archived.filter((r) => r.timestampMs >= cutoff && !parsedIds.has(r.conversationId));
-  const records = liveEvents.filter((r) => r.timestampMs >= cutoff).concat(retained).sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0)).slice(0, ARCHIVE_MAX_REQUESTS);
-  const serialized = JSON.stringify(records);
-  if ((previous || records.length) && previous !== serialized) {
-    try {
-      atomicWriteFile(path, serialized, {
-        encoding: "utf8",
-        mode: 384,
-        dirMode: 448
-      });
-    } catch {
-    }
-  }
-  return records.filter((r) => !parsedIds.has(r.conversationId));
-}
-function usageDashboard(appDataDir2 = getDefaultAppDataDir(), options = {}) {
-  const resolvedAppDir = resolve(appDataDir2 || getDefaultAppDataDir());
-  const cacheDir = options?.cacheDir ? resolve(options.cacheDir) : join2(resolvedAppDir, "plugin_data", "agy-usage-stats");
-  const force = options?.force === true;
-  const ttlMs = Number.isFinite(options?.maxAgeMs) && options.maxAgeMs >= 0 ? options.maxAgeMs : DASHBOARD_CACHE_TTL_MS;
-  const cacheKey = `${resolvedAppDir}\0${cacheDir}`;
-  if (!force && ttlMs > 0 && cache2?.key === cacheKey && Date.now() - cache2.at < ttlMs) {
-    return cache2.value;
-  }
-  if (fileCacheKey !== cacheKey) {
-    fileEventsCache.clear();
-    loadedDiskDirs.clear();
-    diskDirtyDirs.clear();
-    diskFlushAt.clear();
-    archiveMemCache.clear();
-    fileCacheKey = cacheKey;
-  }
-  const convDir = join2(resolvedAppDir, "conversations");
-  loadDbEventsCache(cacheDir, convDir);
-  let files = [];
-  try {
-    files = readdirSync(convDir).filter((name) => DB_FILE_NAME_RE.test(name));
-  } catch {
-  }
-  const dirActiveFiles = /* @__PURE__ */ new Set();
-  let dirChanged = false;
-  let dirParsedCount = 0;
-  for (const file2 of files) {
-    const databasePath = join2(convDir, file2);
-    dirActiveFiles.add(databasePath);
-    const id = file2.slice(0, -3);
-    const stamp = dbStamp(databasePath);
-    let cached2 = fileEventsCache.get(databasePath);
-    if (force || !cached2 || cached2.stamp !== stamp) {
-      const db = readDatabase(resolvedAppDir, id, { force });
-      if (!db) continue;
-      cached2 = { stamp, events: requestEvents(db, id) };
-      fileEventsCache.set(databasePath, cached2);
-      dirChanged = true;
-      dirParsedCount++;
-    }
-  }
-  const dirPrefix = convDir.endsWith(sep) ? convDir : convDir + sep;
-  for (const cachedPath of fileEventsCache.keys()) {
-    if (cachedPath.startsWith(dirPrefix) && !dirActiveFiles.has(cachedPath)) {
-      fileEventsCache.delete(cachedPath);
-      dirChanged = true;
-    }
-  }
-  if (dirChanged) diskDirtyDirs.add(cacheDir);
-  const nowMs = Date.now();
-  const archivePath = join2(cacheDir, "usage-history-cache.json");
-  const archiveStamp = fileStamp(archivePath);
-  const memArchive = archiveMemCache.get(cacheDir);
-  const archiveFresh = !force && !dirChanged && memArchive && memArchive.stamp === archiveStamp && nowMs - memArchive.at < ARCHIVE_MEM_TTL_MS;
-  const dbCachePath = join2(cacheDir, "db-events-cache.json");
-  if (diskDirtyDirs.has(cacheDir) && (files.length > 0 || existsSync2(dbCachePath)) && (dirChanged && force || dirParsedCount >= 10 || files.length === 0 || nowMs - (diskFlushAt.get(cacheDir) || 0) >= DB_CACHE_FLUSH_INTERVAL_MS)) {
-    saveDbEventsCache(cacheDir, convDir, files);
-  }
-  if (archiveFresh && cache2?.key === cacheKey && cache2.value) {
-    const value2 = { ...cache2.value, updatedAtMs: nowMs };
-    cache2 = { key: cacheKey, at: nowMs, value: value2 };
-    return value2;
-  }
-  const parsedIds = /* @__PURE__ */ new Set();
-  const liveEvents = [];
-  const unique = /* @__PURE__ */ new Map();
-  for (const file2 of files) {
-    const databasePath = join2(convDir, file2);
-    const cached2 = fileEventsCache.get(databasePath);
-    if (!cached2) continue;
-    const id = file2.slice(0, -3);
-    parsedIds.add(id);
-    for (const event of cached2.events) {
-      liveEvents.push(event);
-      if (!unique.has(event.id)) unique.set(event.id, event);
-    }
-  }
-  let archivedEvents;
-  if (archiveFresh) {
-    archivedEvents = memArchive.events;
-  } else {
-    archivedEvents = mergeUsageArchive(cacheDir, parsedIds, liveEvents, nowMs);
-    archiveMemCache.set(cacheDir, { at: nowMs, stamp: fileStamp(archivePath), events: archivedEvents });
-  }
-  for (const event of archivedEvents) {
-    if (!parsedIds.has(event.conversationId) && !unique.has(event.id)) unique.set(event.id, event);
-  }
-  const requests = [...unique.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
-  const value = { requests, totalRequests: requests.length, updatedAtMs: Date.now() };
-  cache2 = { key: cacheKey, at: Date.now(), value };
-  return value;
 }
 
 // lib/installer.mjs
@@ -37885,7 +36824,6 @@ import { homedir as homedir2 } from "node:os";
 import { join as join3, resolve as resolve2 } from "node:path";
 var PLUGIN_NAME = "agy-usage-stats";
 var INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";
-var MIN_NODE_VERSION = [22, 13];
 var RUNTIME_FILES = Object.freeze([
   "plugin.json",
   "mcp_config.json",
@@ -37895,6 +36833,7 @@ var RUNTIME_FILES = Object.freeze([
   "assets/logo.svg",
   "rules/AGENTS.md",
   "dist/server.mjs",
+  "dist/server-core.mjs",
   "dist/turn-duration-hook.mjs",
   "dist/usage-app.html",
   "lib/atomic-fs.mjs",
@@ -37909,157 +36848,8 @@ var CACHE_DATA_FILES = Object.freeze([
   "update-check.json"
 ]);
 var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-var hasNonAscii = (value) => typeof value === "string" && /[^\x00-\x7f]/.test(value);
-var isAsciiNodePath = (value) => typeof value === "string" && value.length > 0 && !/[^\x20-\x7e]/.test(value) && /(?:^|[\\/])node\.exe$/i.test(value);
-function getEnvValue(env, name) {
-  if (!env || typeof env !== "object") return "";
-  if (typeof env[name] === "string") return env[name];
-  const lower = name.toLowerCase();
-  for (const [key, value] of Object.entries(env)) {
-    if (key.toLowerCase() === lower && typeof value === "string") return value;
-  }
-  return "";
-}
-function parseNodeVersion(value) {
-  const match = String(value || "").match(/v?(\d+)\.(\d+)(?:\.(\d+))?/i);
-  return match ? [Number(match[1]), Number(match[2])] : null;
-}
-function isSupportedNodeVersion(value) {
-  const version2 = parseNodeVersion(value);
-  return Boolean(version2 && (version2[0] > MIN_NODE_VERSION[0] || version2[0] === MIN_NODE_VERSION[0] && version2[1] >= MIN_NODE_VERSION[1]));
-}
-function defaultProbeNode(command) {
-  if (typeof command !== "string" || !command.trim() || /[\r\n]/.test(command)) {
-    return { exit: 1, version: "" };
-  }
-  let result;
-  if (/\.(?:cmd|bat)$/i.test(command)) {
-    if (command.includes('"')) return { exit: 1, version: "" };
-    result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${command}" --version"`], {
-      encoding: "utf8",
-      windowsHide: true,
-      windowsVerbatimArguments: true,
-      timeout: 5e3
-    });
-  } else {
-    result = spawnSync(command, ["--version"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 5e3
-    });
-  }
-  if (result.error) return { exit: 1, version: "" };
-  return { exit: result.status ?? 1, version: `${result.stdout || ""}${result.stderr || ""}` };
-}
-function defaultFindNodeInPath(env) {
-  const result = spawnSync("where.exe", ["node"], {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 5e3,
-    ...env ? { env } : {}
-  });
-  if (result.error || result.status !== 0) return [];
-  return String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-}
-function probeSucceeded(result) {
-  if (typeof result === "boolean") return result;
-  if (typeof result === "number") return result === 0;
-  if (result && typeof result === "object") {
-    if ("ok" in result) return Boolean(result.ok);
-    return Number(result.exit ?? result.status ?? result.exitCode) === 0;
-  }
-  return false;
-}
-function probeVersion(result) {
-  if (typeof result === "string") return result;
-  return String(result?.version ?? result?.stdout ?? "");
-}
-function resolveInstallPaths({ home = homedir2(), targetDir } = {}) {
-  const resolvedHome = resolve2(home);
-  const pluginDir2 = targetDir ? resolve2(targetDir) : join3(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
-  const dataDir2 = join3(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
-  return { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 };
-}
-function resolveWindowsNodeCommand({
-  platform = process.platform,
-  env = process.env,
-  home = homedir2(),
-  execPath = process.execPath,
-  probeNode = defaultProbeNode,
-  findNodeInPath = defaultFindNodeInPath
-} = {}) {
-  if (platform !== "win32") {
-    return { patched: false, command: "node", reason: "non-windows" };
-  }
-  const appData = getEnvValue(env, "APPDATA");
-  const userProfile = getEnvValue(env, "USERPROFILE");
-  const sidecarPath = appData ? join3(appData, "Antigravity", "bin", "agy-node.cmd") : null;
-  const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);
-  let brokenAgyNodeTrigger = false;
-  if (!nonAsciiTrigger && sidecarPath && existsSync3(sidecarPath)) {
-    try {
-      const res = probeNode(sidecarPath);
-      const versionText = probeVersion(res).trim();
-      brokenAgyNodeTrigger = !probeSucceeded(res) || versionText.length > 0 && !parseNodeVersion(versionText);
-    } catch {
-      brokenAgyNodeTrigger = true;
-    }
-  }
-  if (!nonAsciiTrigger && !brokenAgyNodeTrigger) {
-    return { patched: false, command: "node", reason: "not-needed" };
-  }
-  const trigger = nonAsciiTrigger ? "non-ascii-path" : "broken-agy-node";
-  const candidates = [];
-  const trimmedExec = typeof execPath === "string" ? execPath.trim() : "";
-  if (isAsciiNodePath(trimmedExec)) candidates.push(trimmedExec);
-  try {
-    for (const raw of findNodeInPath(env) || []) {
-      const candidate = typeof raw === "string" ? raw.trim() : "";
-      if (isAsciiNodePath(candidate)) candidates.push(candidate);
-    }
-  } catch {
-  }
-  const seen = /* @__PURE__ */ new Set();
-  for (const candidate of candidates) {
-    const key = candidate.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    try {
-      const res = probeNode(candidate);
-      if (probeSucceeded(res) && isSupportedNodeVersion(probeVersion(res))) {
-        return { patched: true, command: candidate, reason: "ascii-node", trigger };
-      }
-    } catch {
-    }
-  }
-  return {
-    patched: false,
-    command: "node",
-    reason: "node-not-found",
-    trigger,
-    warning: "\u68C0\u6D4B\u5230 Windows \u7528\u6237\u76EE\u5F55\u5305\u542B\u975E ASCII \u5B57\u7B26\u6216 Antigravity \u81EA\u5E26 agy-node.cmd \u65E0\u6CD5\u6B63\u5E38\u6267\u884C\uFF0C\u4F46\u672A\u627E\u5230\u53EF\u7528\u7684\u7EAF ASCII \u8DEF\u5F84 Node.js\uFF08>= 22.13\uFF09\u3002\u8BF7\u5C06 Node.js 22.13+ \u5B89\u88C5\u5230\u7EAF ASCII \u8DEF\u5F84\uFF08\u4F8B\u5982 C:\\Program Files\\nodejs\\\uFF09\u540E\u91CD\u65B0\u5B89\u88C5\u3002"
-  };
-}
 function readJson(path) {
   return JSON.parse(readFileSync2(path, "utf8"));
-}
-function assertOwnedInstallDir(pluginDir2) {
-  if (!existsSync3(pluginDir2)) return;
-  const manifestPath = join3(pluginDir2, "plugin.json");
-  if (existsSync3(manifestPath)) {
-    const manifest = readJson(manifestPath);
-    if (manifest?.name !== PLUGIN_NAME) {
-      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF08${manifest?.name || "unknown"}\uFF09\uFF1A${pluginDir2}`);
-    }
-    return;
-  }
-  const installMetaPath = join3(pluginDir2, INSTALL_MANIFEST_FILE);
-  if (existsSync3(installMetaPath)) {
-    const meta3 = readJson(installMetaPath);
-    if (meta3?.name !== PLUGIN_NAME) {
-      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u9879\u76EE\uFF1A${pluginDir2}`);
-    }
-  }
 }
 function patchHooksConfigJson(rawText, nodeCommand) {
   if (!nodeCommand || nodeCommand === "node") {
@@ -38086,8 +36876,8 @@ function patchHooksConfigJson(rawText, nodeCommand) {
   }
   return JSON.stringify(hooksConfig, null, 2) + "\n";
 }
-function reconcileHookRuntimeFiles({ pluginDir: pluginDir2, hooksJsonText, hookScriptText } = {}) {
-  if (!pluginDir2 || typeof hooksJsonText !== "string" || typeof hookScriptText !== "string") {
+function reconcileManagedRuntimeFiles({ pluginDir: pluginDir2, hooksJsonText, hookScriptText, serverCoreText } = {}) {
+  if (!pluginDir2) {
     return { reconciled: false, reason: "invalid-args" };
   }
   const resolved = resolve2(pluginDir2);
@@ -38106,9 +36896,11 @@ function reconcileHookRuntimeFiles({ pluginDir: pluginDir2, hooksJsonText, hookS
   }
   const hooksDst = join3(resolved, "hooks.json");
   const scriptDst = join3(resolved, "dist", "turn-duration-hook.mjs");
-  const missingHooks = !existsSync3(hooksDst);
-  const missingScript = !existsSync3(scriptDst);
-  if (!missingHooks && !missingScript) {
+  const coreDst = join3(resolved, "dist", "server-core.mjs");
+  const needHooks = typeof hooksJsonText === "string" && !existsSync3(hooksDst);
+  const needScript = typeof hookScriptText === "string" && !existsSync3(scriptDst);
+  const needCore = typeof serverCoreText === "string" && !existsSync3(coreDst);
+  if (!needHooks && !needScript && !needCore) {
     return { reconciled: false, reason: "already-present" };
   }
   const nodeCommand = typeof installMeta.nodeCommand === "string" && installMeta.nodeCommand.trim() ? installMeta.nodeCommand.trim() : "node";
@@ -38119,440 +36911,28 @@ function reconcileHookRuntimeFiles({ pluginDir: pluginDir2, hooksJsonText, hookS
     if (idx >= 0) fileEntries[idx] = { path: relPath, sha256: hash2 };
     else fileEntries.push({ path: relPath, sha256: hash2 });
   };
-  if (missingScript) {
+  if (needCore) {
+    const coreBytes = Buffer.from(serverCoreText, "utf8");
+    atomicWriteFile(coreDst, coreBytes);
+    upsertEntry("dist/server-core.mjs", coreBytes);
+  }
+  if (needScript) {
     const scriptBytes = Buffer.from(hookScriptText, "utf8");
     atomicWriteFile(scriptDst, scriptBytes);
     upsertEntry("dist/turn-duration-hook.mjs", scriptBytes);
   }
-  if (missingHooks) {
+  if (needHooks) {
     const hooksBytes = Buffer.from(patchHooksConfigJson(hooksJsonText, nodeCommand), "utf8");
     atomicWriteFile(hooksDst, hooksBytes);
     upsertEntry("hooks.json", hooksBytes);
   }
   atomicWriteJson(installMetaPath, { ...installMeta, files: fileEntries });
-  return { reconciled: true, wroteHooks: missingHooks, wroteScript: missingScript };
-}
-function installPlugin({
-  source,
-  home = homedir2(),
-  targetDir,
-  platform = process.platform,
-  env = process.env,
-  execPath = process.execPath,
-  probeNode,
-  findNodeInPath
-} = {}) {
-  const sourceDir = resolve2(source);
-  const srcManifestPath = join3(sourceDir, "plugin.json");
-  if (!existsSync3(srcManifestPath)) {
-    throw new Error(`\u6E90\u76EE\u5F55\u7F3A\u5C11 plugin.json\uFF1A${sourceDir}`);
-  }
-  const srcManifest = readJson(srcManifestPath);
-  if (srcManifest?.name !== PLUGIN_NAME) {
-    throw new Error(`\u6E90\u76EE\u5F55\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D\uFF1A${srcManifest?.name || "unknown"}`);
-  }
-  const version2 = String(srcManifest.version || "1.0.0");
-  for (const rel of RUNTIME_FILES) {
-    if (!existsSync3(join3(sourceDir, rel))) {
-      throw new Error(`\u7F3A\u5C11\u8FD0\u884C\u6587\u4EF6\uFF1A${rel}\uFF08\u8BF7\u5148\u8FD0\u884C npm run build \u6216\u4F7F\u7528\u5B8C\u6574 Release \u5305\uFF09`);
-    }
-  }
-  const { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 } = resolveInstallPaths({ home, targetDir });
-  assertOwnedInstallDir(pluginDir2);
-  const nodeRes = resolveWindowsNodeCommand({
-    platform,
-    env,
-    home: resolvedHome,
-    execPath,
-    ...probeNode ? { probeNode } : {},
-    ...findNodeInPath ? { findNodeInPath } : {}
-  });
-  const plannedWrites = RUNTIME_FILES.map((rel) => {
-    const src = join3(sourceDir, rel);
-    const dst = join3(pluginDir2, rel);
-    let nextBytes = readFileSync2(src);
-    if (rel === "mcp_config.json" && nodeRes.patched) {
-      const mcpConfig = JSON.parse(nextBytes.toString("utf8"));
-      if (mcpConfig?.mcpServers?.["usage-stats"]) {
-        mcpConfig.mcpServers["usage-stats"].command = nodeRes.command;
-        nextBytes = Buffer.from(JSON.stringify(mcpConfig, null, 2) + "\n", "utf8");
-      }
-    } else if (rel === "hooks.json" && nodeRes.patched) {
-      nextBytes = Buffer.from(patchHooksConfigJson(nextBytes, nodeRes.command), "utf8");
-    }
-    return { rel, dst, nextBytes };
-  });
-  const files = plannedWrites.map(({ rel, nextBytes }) => ({
-    path: rel,
-    sha256: sha256(nextBytes)
-  }));
-  const installManifest = {
-    name: PLUGIN_NAME,
-    version: version2,
-    installedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    nodeCommand: nodeRes.command,
-    files
-  };
-  mkdirSync2(pluginDir2, { recursive: true });
-  const backups = [];
-  const manifestDst = join3(pluginDir2, INSTALL_MANIFEST_FILE);
-  try {
-    for (const item of plannedWrites) {
-      const existed = existsSync3(item.dst);
-      const prevBytes = existed ? readFileSync2(item.dst) : null;
-      backups.push({ dst: item.dst, existed, prevBytes });
-      atomicWriteFile(item.dst, item.nextBytes);
-    }
-    const manifestExisted = existsSync3(manifestDst);
-    const manifestPrevBytes = manifestExisted ? readFileSync2(manifestDst) : null;
-    backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });
-    atomicWriteJson(manifestDst, installManifest);
-    for (const file2 of files) {
-      const actual = sha256(readFileSync2(join3(pluginDir2, file2.path)));
-      if (actual !== file2.sha256) {
-        throw new Error(`\u5B89\u88C5\u540E\u6821\u9A8C\u5931\u8D25\uFF1A${file2.path}`);
-      }
-    }
-  } catch (err) {
-    for (let i = backups.length - 1; i >= 0; i--) {
-      const backup = backups[i];
-      try {
-        if (backup.existed && backup.prevBytes != null) {
-          atomicWriteFile(backup.dst, backup.prevBytes);
-        } else {
-          rmSync(backup.dst, { force: true });
-        }
-      } catch {
-      }
-    }
-    throw err;
-  }
-  return {
-    name: PLUGIN_NAME,
-    version: version2,
-    destination: pluginDir2,
-    dataDir: dataDir2,
-    nodeCommand: nodeRes.command,
-    nodeReason: nodeRes.reason,
-    ...nodeRes.warning ? { nodeWarning: nodeRes.warning } : {}
-  };
-}
-
-// lib/pricing.mjs
-import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
-import { join as join4 } from "node:path";
-var SOURCE = "https://aistudio.google.com/docs/pricing";
-var PARTNER_SOURCE = "https://cloud.google.com/model-garden/partner-models/pricing";
-var VERIFIED_AT = "2026-11-19";
-var BASELINE = [
-  { model: "gemini-carbon", input: 2, cache: 0.1, output: 10, until: "2026-12-01", next: { input: 4, cache: 0.2, output: 20 } },
-  { model: "gemini-argon", input: 2, cache: 0.1, output: 10, until: "2026-12-01", next: { input: 4, cache: 0.2, output: 20 } },
-  { model: "gemini-neon", input: 3, cache: 0.15, output: 15 },
-  { model: "gemini-hydrogen", input: 1.5, cache: 0.075, output: 7.5 },
-  { model: "gemini-helium", input: 1.5, cache: 0.075, output: 7.5, verifiedAt: "2026-12-19" }
-].map((r) => ({ source: SOURCE, verifiedAt: VERIFIED_AT, ...r }));
-var PARTNER_BASELINE = [
-  { model: "claude-opus-5-5", input: 4, output: 20, cache: 0.2, cacheWrite: 5, cacheWriteTtl: "5m" },
-  { model: "claude-sonnet-5-5", input: 2, output: 10, cache: 0.1, cacheWrite: 2.5, cacheWriteTtl: "5m" }
-].map((r) => ({ ...r, source: PARTNER_SOURCE, verifiedAt: VERIFIED_AT }));
-function modelKey(label) {
-  return String(label || "").toLowerCase().replace(/\([^)]*\)/g, "").trim().replace(/\s+/g, "-").replace(/(claude-(?:opus|sonnet|haiku)-\d+)\.(\d+)/, "$1-$2");
-}
-function pricingKey(request) {
-  const raw = String(request?.model || "").trim();
-  if (/orchestrator/i.test(raw)) {
-    if (request?.role === "execution" && /^orchestrator\b/i.test(raw)) return "gemini-hydrogen";
-    const claude = raw.match(/claude[\s-]*(opus|sonnet|haiku)[\s-]*(\d+)[.-](\d+)/i);
-    if (claude) return `claude-${claude[1].toLowerCase()}-${claude[2]}-${claude[3]}`;
-    const gFlash = raw.match(/gemini[\s-]*(\d+(?:\.\d+)?)[\s-]*flash/i);
-    if (gFlash) return `gemini-${gFlash[1]}-flash`;
-    if (/helium/i.test(raw)) return "gemini-helium";
-    if (/hydrogen/i.test(raw)) return "gemini-hydrogen";
-    if (/neon/i.test(raw)) return "gemini-neon";
-    if (/argon/i.test(raw)) return "gemini-argon";
-    if (/carbon/i.test(raw)) return "gemini-carbon";
-    if (request?.role === "execution") return "gemini-hydrogen";
-    return "gemini-carbon";
-  }
-  return modelKey(raw);
-}
-function canonicalRateModel(model) {
-  return String(model || "").replace(/^gemini-4-(?=[a-z])/, "gemini-");
-}
-function findRateByKey(key, rates) {
-  let rate = rates.find((candidate) => key === candidate.model);
-  if (!rate) {
-    for (const candidate of rates) {
-      if (key.startsWith(`${candidate.model}-`) && (!rate || candidate.model.length > rate.model.length)) {
-        rate = candidate;
-      }
-    }
-  }
-  return rate || null;
-}
-function resolveRate(rate, { pricingMode = "standard", date: date5 } = {}) {
-  if (!rate) return null;
-  const day = date5 || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const hasScheduled = Boolean(rate.until && rate.next);
-  const standard = hasScheduled ? rate.next : rate;
-  const promoActive = Boolean(hasScheduled && day < rate.until);
-  const active = pricingMode === "standard" ? standard : hasScheduled && day >= rate.until ? rate.next : rate;
-  return { active, standard, promo: hasScheduled ? rate : null, hasScheduled, promoActive, until: rate.until || null };
-}
-function estimateCost(request, rates, options = {}) {
-  if (!request || !Array.isArray(rates) || !rates.length) return null;
-  const key = pricingKey(request);
-  let rate = findRateByKey(key, rates);
-  if (!rate) {
-    if (/^gemini-4-[a-z]/.test(key)) {
-      rate = findRateByKey(`gemini-${key.slice("gemini-4-".length)}`, rates);
-    } else if (/^gemini-(?!\d)[a-z]/.test(key)) {
-      rate = findRateByKey(`gemini-4-${key.slice("gemini-".length)}`, rates);
-    }
-  }
-  if (!rate) return null;
-  const date5 = request.timestampMs ? new Date(request.timestampMs).toISOString().slice(0, 10) : options?.date;
-  const pricingMode = options?.pricingMode === "standard" ? "standard" : "promo";
-  const active = resolveRate(rate, { pricingMode, date: date5 })?.active;
-  if (!active) return null;
-  const finiteTokens = (value) => Number.isFinite(value) ? value : 0;
-  const cost = (finiteTokens(request.inputTokens) * active.input + finiteTokens(request.cacheReadTokens) * active.cache + finiteTokens(request.outputTokens) * active.output) / 1e6;
-  return Number.isFinite(cost) ? cost : null;
-}
-function stripStoragePrices(text) {
-  return String(text || "").replace(/\$[\d.]+\s*\/\s*[\d,]+\s*tokens\s+per\s+hour\s*\(storage price\)(?:\s+(?:through|starting)\s+[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\.?)?/gi, " ");
-}
-function cleanPricingCell(html) {
-  return String(html || "").replace(/<\/?[a-z][^>]*>/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();
-}
-function parseDollars(text) {
-  return stripStoragePrices(text).match(/\$([\d.]+)/g)?.map((s) => Number(s.slice(1))) || [];
-}
-function parseOfficialPricing(markdown, date5 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) {
-  const rates = [];
-  for (const section of String(markdown || "").split(/^## /m).slice(1)) {
-    const idMatch = section.match(/id="(gemini-[^"]+)"/i) || section.match(/^[^\n]*\{#(gemini-[^}\s]+)\}/i);
-    const id = idMatch?.[1];
-    if (!id || /image|live|tts|embedding|robotics|transcribe|omni|nano-banana|decision/.test(id)) continue;
-    let inputChunk = "", outputChunk = "", cacheChunk = "", futureSource = "";
-    const legacyStandard = section.split(/tab title="Standard"/)[1]?.split(/\{% \/tab %\}/)[0];
-    if (legacyStandard) {
-      const chunk = (label) => legacyStandard.split(new RegExp(`\\* ${label}[^\\n]*\\n`, "i"))[1]?.split(/\n\s*---/)[0] || "";
-      inputChunk = chunk("Input price");
-      outputChunk = chunk("Output price");
-      cacheChunk = chunk("Context caching price");
-      futureSource = inputChunk || legacyStandard;
-    } else {
-      const stdStart = section.search(/^Standard\s*$/m);
-      if (stdStart < 0) continue;
-      const standardBlock = section.slice(stdStart).split(/^(?:Batch|Flex|Priority)\s*$/m)[0];
-      const table = standardBlock.match(/<table[\s\S]*?<\/table>/i)?.[0];
-      if (!table) continue;
-      const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(
-        (m) => [...m[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => cleanPricingCell(c[1]))
-      );
-      const pick2 = (re) => rows.find((row) => row.length >= 2 && re.test(row[0]))?.at(-1) || "";
-      inputChunk = pick2(/^Input price/i);
-      outputChunk = pick2(/^Output price/i);
-      cacheChunk = pick2(/^Context caching price/i);
-      futureSource = stripStoragePrices(inputChunk);
-    }
-    const input2 = parseDollars(inputChunk);
-    const output2 = parseDollars(outputChunk);
-    const cache3 = parseDollars(cacheChunk);
-    if (!input2.length || !output2.length || !cache3.length) continue;
-    const r = { model: id, input: input2[0], output: output2[0], cache: cache3[0], source: SOURCE, verifiedAt: date5 };
-    const future = futureSource.match(/starting ([A-Z][a-z]+ \d{1,2}, \d{4})/i);
-    if (future && input2[1] != null && output2[1] != null && cache3[1] != null) {
-      const parsedUntil = /* @__PURE__ */ new Date(`${future[1]} 00:00:00 UTC`);
-      if (Number.isFinite(parsedUntil.getTime())) {
-        r.until = parsedUntil.toISOString().slice(0, 10);
-        r.next = { input: input2[1], output: output2[1], cache: cache3[1] };
-      }
-    }
-    if ([input2, output2, cache3].some((values) => values.length > (r.until ? 2 : 1))) continue;
-    rates.push(r);
-  }
-  return rates;
-}
-function parsePartnerPricing(html, date5 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) {
-  if (typeof html !== "string" || !html) return [];
-  const matches = [];
-  const re = />\s*(?:Claude\s+)?(Opus|Sonnet|Haiku)\s+(\d+(?:\.\d+)?)\s*</gi;
-  let m;
-  while ((m = re.exec(html)) !== null) {
-    matches.push({ family: m[1].toLowerCase(), version: m[2].replace(/\./g, "-"), index: m.index });
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const rates = [];
-  for (let i = 0; i < matches.length; i++) {
-    const cur = matches[i];
-    const id = `claude-${cur.family}-${cur.version}`;
-    if (seen.has(id)) continue;
-    const end = Math.min(i + 1 < matches.length ? matches[i + 1].index : html.length, cur.index + 6500);
-    const text = html.slice(cur.index, end).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    const input2 = Number(text.match(/\bInput\s*\$([\d.]+)/i)?.[1]);
-    const output2 = Number(text.match(/\bOutput\s*\$([\d.]+)/i)?.[1]);
-    const cache3 = Number(text.match(/\bCache\s+(?:Hit|Read)\s*\$([\d.]+)/i)?.[1]);
-    const cacheWrite = Number(text.match(/\b5m\s+Cache\s+Write\s*\$([\d.]+)/i)?.[1]);
-    if ([input2, output2, cache3].every(Number.isFinite)) {
-      seen.add(id);
-      rates.push({
-        model: id,
-        input: input2,
-        output: output2,
-        cache: cache3,
-        ...Number.isFinite(cacheWrite) ? { cacheWrite, cacheWriteTtl: "5m" } : {},
-        source: PARTNER_SOURCE,
-        verifiedAt: date5
-      });
-    }
-  }
-  return rates;
-}
-function createPricingStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join4(directory, "pricing.json");
-  const defaults = [...BASELINE, ...PARTNER_BASELINE];
-  let inFlight = null;
-  const get = () => {
-    try {
-      const data = JSON.parse(readFileSync3(path, "utf8"));
-      if (Array.isArray(data.rates)) {
-        return {
-          ...data,
-          rates: [...data.rates, ...defaults.filter((r) => !data.rates.some((p) => canonicalRateModel(p.model) === canonicalRateModel(r.model)))]
-        };
-      }
-    } catch {
-    }
-    return { rates: defaults, checkedAt: VERIFIED_AT, source: SOURCE, status: "snapshot" };
-  };
-  const isFresh = (entry) => {
-    if (!entry || entry.status !== "live") return false;
-    const checkedMs = Date.parse(entry.checkedAt);
-    return Number.isFinite(checkedMs) && Date.now() - checkedMs < ttlMs;
-  };
-  const isStale = () => !isFresh(get());
-  const refresh = ({ force = false } = {}) => {
-    const cached2 = get();
-    if (!force && isFresh(cached2)) return Promise.resolve(cached2);
-    if (inFlight) return inFlight;
-    const run = (async () => {
-      const [mainRes, partnerRes] = await Promise.allSettled([
-        fetcher(SOURCE, { headers: { Accept: "text/markdown" }, signal: AbortSignal.timeout(1e4) }),
-        fetcher(PARTNER_SOURCE, { signal: AbortSignal.timeout(8e3) })
-      ]);
-      if (mainRes.status !== "fulfilled" || !mainRes.value.ok) {
-        throw new Error(`\u4EF7\u683C\u67E5\u8BE2\u5931\u8D25 (${mainRes.status === "fulfilled" ? mainRes.value.status : "network"})`);
-      }
-      const rates = parseOfficialPricing(await mainRes.value.text());
-      if (!rates.length) throw new Error("\u5B98\u65B9\u4EF7\u683C\u9875\u9762\u683C\u5F0F\u5DF2\u53D8\u5316");
-      let partnerRates = [];
-      try {
-        if (partnerRes.status === "fulfilled" && partnerRes.value.ok) {
-          partnerRates = parsePartnerPricing(await partnerRes.value.text());
-        }
-      } catch {
-      }
-      const merged = [...rates, ...partnerRates.length ? partnerRates : get().rates.filter((r) => r.model.startsWith("claude-"))];
-      const data = {
-        rates: [...merged, ...defaults.filter((r) => !merged.some((p) => canonicalRateModel(p.model) === canonicalRateModel(r.model)))],
-        checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
-        source: SOURCE,
-        status: "live"
-      };
-      try {
-        atomicWriteJson(path, data);
-      } catch {
-      }
-      return data;
-    })().finally(() => {
-      if (inFlight === run) inFlight = null;
-    });
-    inFlight = run;
-    return run;
-  };
-  const refreshSafe = (opts) => refresh(opts).catch(() => get());
-  return { get, isStale, refresh, refreshSafe };
-}
-var DEFAULT_CNY_RATE = 6.7;
-var FX_SOURCES = Object.freeze([
-  "https://open.er-api.com/v6/latest/USD",
-  "https://api.frankfurter.app/latest?from=USD&to=CNY"
-]);
-var FX_TIMEOUT_MS = 5e3;
-var isValidFxRate = (val) => typeof val === "number" && Number.isFinite(val) && val >= 3 && val <= 15;
-function parseExchangeRate(json2) {
-  if (!json2 || typeof json2 !== "object" || Array.isArray(json2)) return null;
-  if (json2.result != null && json2.result !== "success") return null;
-  const val = json2.rates?.CNY;
-  return isValidFxRate(val) ? val : null;
-}
-function createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join4(directory, "fx-rate.json");
-  let inFlight = null;
-  let memoryFallback = null;
-  const fallbackResult = () => ({ rate: DEFAULT_CNY_RATE, source: "fallback", updatedAt: null });
-  const get = () => {
-    if (existsSync4(path)) {
-      try {
-        const data = JSON.parse(readFileSync3(path, "utf8"));
-        if (data && typeof data === "object" && isValidFxRate(data.usdToCny)) {
-          const updatedAt = typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) && data.updatedAt > 0 ? data.updatedAt : null;
-          const source = typeof data.source === "string" && data.source ? data.source : "cache";
-          return { rate: data.usdToCny, source, updatedAt };
-        }
-      } catch {
-      }
-      return fallbackResult();
-    }
-    if (memoryFallback && isValidFxRate(memoryFallback.rate)) return { ...memoryFallback };
-    return fallbackResult();
-  };
-  const isFresh = (entry) => typeof entry?.updatedAt === "number" && Number.isFinite(entry.updatedAt) && Date.now() - entry.updatedAt < ttlMs;
-  const isStale = () => !isFresh(get());
-  const save = (record2) => {
-    try {
-      atomicWriteJson(path, record2);
-      memoryFallback = null;
-    } catch {
-      memoryFallback = { rate: record2.usdToCny, source: record2.source, updatedAt: record2.updatedAt };
-    }
-  };
-  const refresh = ({ force = false } = {}) => {
-    const cached2 = get();
-    if (!force && isFresh(cached2)) return Promise.resolve(cached2);
-    if (inFlight) return inFlight;
-    const run = (async () => {
-      for (const url2 of FX_SOURCES) {
-        try {
-          const res = await fetcher(url2, {
-            headers: { Accept: "application/json" },
-            signal: AbortSignal.timeout(FX_TIMEOUT_MS)
-          });
-          if (!res?.ok) continue;
-          const json2 = typeof res.text === "function" ? JSON.parse(await res.text()) : typeof res.json === "function" ? await res.json() : null;
-          const rate = parseExchangeRate(json2);
-          if (rate == null) continue;
-          const updatedAt = Date.now();
-          save({ usdToCny: rate, updatedAt, source: url2 });
-          return { rate, source: url2, updatedAt };
-        } catch {
-        }
-      }
-      return get();
-    })().finally(() => {
-      if (inFlight === run) inFlight = null;
-    });
-    inFlight = run;
-    return run;
-  };
-  return { get, refresh, isStale };
+  return { reconciled: true, wroteHooks: needHooks, wroteScript: needScript, wroteCore: needCore };
 }
 
 // lib/preferences.mjs
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
-import { join as join5 } from "node:path";
+import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
+import { join as join4 } from "node:path";
 var CURRENCIES = Object.freeze(["USD", "CNY"]);
 var TOKEN_UNITS = Object.freeze(["compact", "zh"]);
 var PRICING_MODES = Object.freeze(["standard", "promo"]);
@@ -38562,1071 +36942,10 @@ var DEFAULT_PREFERENCES = Object.freeze({
   tokenUnit: "compact",
   pricingMode: "standard"
 });
-var isValid2 = (key, value) => {
-  if (key === "range") return RANGE_PRESETS.includes(value);
-  if (key === "currency") return CURRENCIES.includes(value);
-  if (key === "tokenUnit") return TOKEN_UNITS.includes(value);
-  if (key === "pricingMode") return PRICING_MODES.includes(value);
-  return false;
-};
-function normalizePreferences(raw = {}) {
-  const input2 = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  return {
-    range: isValid2("range", input2.range) ? input2.range : DEFAULT_PREFERENCES.range,
-    currency: isValid2("currency", input2.currency) ? input2.currency : DEFAULT_PREFERENCES.currency,
-    tokenUnit: isValid2("tokenUnit", input2.tokenUnit) ? input2.tokenUnit : DEFAULT_PREFERENCES.tokenUnit,
-    pricingMode: isValid2("pricingMode", input2.pricingMode) ? input2.pricingMode : DEFAULT_PREFERENCES.pricingMode
-  };
-}
-function createPreferencesStore(directory) {
-  const filePath = join5(directory, "preferences.json");
-  return {
-    get() {
-      try {
-        if (!existsSync5(filePath)) return normalizePreferences();
-        return normalizePreferences(JSON.parse(readFileSync4(filePath, "utf8")));
-      } catch {
-        return normalizePreferences();
-      }
-    },
-    set(patch = {}) {
-      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-        return this.get();
-      }
-      const next = { ...this.get() };
-      let changed = false;
-      for (const [key, value] of Object.entries(patch)) {
-        if (isValid2(key, value) && next[key] !== value) {
-          next[key] = value;
-          changed = true;
-        }
-      }
-      if (changed || !existsSync5(filePath)) {
-        atomicWriteJson(filePath, next);
-      }
-      return next;
-    }
-  };
-}
-
-// lib/overview.mjs
-var HEATMAP_TOTAL_CELLS = 371;
-var HEALTH_BUCKETS = 32;
-var PROJECT_BUCKETS = 28;
-var pad2 = (v) => String(v).padStart(2, "0");
-var fmtDateShort = (d) => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
-var fmtTimeShort = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-var dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-function buildHeatmap(requests, range) {
-  const rangeEnd = Number.isFinite(range.end) ? range.end : Date.now();
-  const rangeStart = Number.isFinite(range.start) && range.start < rangeEnd ? range.start : rangeEnd - DAY_DURATION_MS;
-  const spanMs = Math.max(6e4, rangeEnd - rangeStart);
-  const spanDays = spanMs / DAY_DURATION_MS;
-  const tokens = Array(HEATMAP_TOTAL_CELLS).fill(0);
-  const reqCounts = Array(HEATMAP_TOTAL_CELLS).fill(0);
-  const cost = Array(HEATMAP_TOTAL_CELLS).fill(0);
-  const labels = Array(HEATMAP_TOTAL_CELLS).fill("");
-  let ticks = [];
-  let mode = "bucketed";
-  if (spanDays >= 365) {
-    mode = "daily";
-    const dayTokens = /* @__PURE__ */ new Map();
-    const dayReqs = /* @__PURE__ */ new Map();
-    const dayCost = /* @__PURE__ */ new Map();
-    for (const r of requests) {
-      if (!Number.isFinite(r.timestampMs)) continue;
-      const k = dayKey(new Date(r.timestampMs));
-      const t = (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);
-      dayTokens.set(k, (dayTokens.get(k) || 0) + t);
-      dayReqs.set(k, (dayReqs.get(k) || 0) + 1);
-      dayCost.set(k, (dayCost.get(k) || 0) + (Number.isFinite(r.costUsd) ? r.costUsd : 0));
-    }
-    const start = new Date(rangeEnd);
-    start.setHours(12, 0, 0, 0);
-    start.setDate(start.getDate() - 364 - start.getDay());
-    for (let i = 0; i < HEATMAP_TOTAL_CELLS; i++) {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      const k = dayKey(d);
-      labels[i] = k;
-      tokens[i] = dayTokens.get(k) || 0;
-      reqCounts[i] = dayReqs.get(k) || 0;
-      cost[i] = Number((dayCost.get(k) || 0).toFixed(6));
-    }
-    ticks = [0, 91, 182, 273, 370].map((i) => {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      return fmtDateShort(d);
-    });
-  } else {
-    const stepMs = spanMs / HEATMAP_TOTAL_CELLS;
-    const showTime = spanDays <= 2;
-    for (const r of requests) {
-      if (!Number.isFinite(r.timestampMs)) continue;
-      const idx = Math.min(HEATMAP_TOTAL_CELLS - 1, Math.max(0, Math.floor((r.timestampMs - rangeStart) / stepMs)));
-      tokens[idx] += (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);
-      reqCounts[idx] += 1;
-      cost[idx] += Number.isFinite(r.costUsd) ? r.costUsd : 0;
-    }
-    for (let i = 0; i < HEATMAP_TOTAL_CELLS; i++) {
-      const s = new Date(rangeStart + i * stepMs);
-      const e = new Date(rangeStart + (i + 1) * stepMs);
-      labels[i] = stepMs >= DAY_DURATION_MS ? dayKey(s) : showTime ? `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtTimeShort(e)}` : `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtDateShort(e)} ${fmtTimeShort(e)}`;
-      cost[i] = Number(cost[i].toFixed(6));
-    }
-    ticks = [0, 92, 185, 278, 370].map((i) => {
-      const d = new Date(rangeStart + i * stepMs);
-      return showTime ? fmtTimeShort(d) : fmtDateShort(d);
-    });
-  }
-  return {
-    totalCells: HEATMAP_TOTAL_CELLS,
-    mode,
-    labels,
-    ticks,
-    series: { tokens, requests: reqCounts, cost }
-  };
-}
-function buildHealth(summary, range) {
-  const entries = summary.models.filter((m) => m.requests > 0).slice(0, 8);
-  const span = Math.max(1, range.end - range.start);
-  const byModel = /* @__PURE__ */ new Map();
-  for (const model of entries) {
-    byModel.set(model.id, Array.from({ length: HEALTH_BUCKETS }, () => ({ good: 0, errors: 0, total: 0 })));
-  }
-  for (const r of summary.requests) {
-    const id = modelIdentity(r.model).id;
-    const buckets = byModel.get(id);
-    if (!buckets) continue;
-    const idx = Math.min(HEALTH_BUCKETS - 1, Math.max(0, Math.floor((r.timestampMs - range.start) / span * HEALTH_BUCKETS)));
-    buckets[idx].total++;
-    if (r.status === "success") buckets[idx].good++;
-    if (r.status === "error") buckets[idx].errors++;
-  }
-  const overallTotal = summary.success + summary.errors;
-  return {
-    overallSuccessRate: overallTotal ? Math.round(summary.success / overallTotal * 100) : null,
-    models: entries.map((model) => {
-      const denom = model.success + model.errors;
-      return {
-        id: model.id,
-        successRate: denom ? Math.round(model.success / denom * 100) : null,
-        buckets: byModel.get(model.id)
-      };
-    })
-  };
-}
-function buildProjects(requests, range) {
-  const projectStats = summarizeProjects(requests);
-  const rangeEnd = Number.isFinite(range.end) ? range.end : Date.now();
-  const rangeStart = Number.isFinite(range.start) && range.start < rangeEnd ? range.start : rangeEnd - DAY_DURATION_MS;
-  const spanMs = Math.max(6e4, rangeEnd - rangeStart);
-  const stepMs = spanMs / PROJECT_BUCKETS;
-  const showTime = spanMs / DAY_DURATION_MS <= 2;
-  const bucketLabels = Array.from({ length: PROJECT_BUCKETS }, (_, i) => {
-    const s = new Date(rangeStart + i * stepMs);
-    const e = new Date(rangeStart + (i + 1) * stepMs);
-    return showTime ? `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtTimeShort(e)}` : `${fmtDateShort(s)} - ${fmtDateShort(e)}`;
-  });
-  const axisTicks = [
-    showTime ? fmtTimeShort(new Date(rangeStart)) : fmtDateShort(new Date(rangeStart)),
-    showTime ? fmtTimeShort(new Date(rangeStart + spanMs / 2)) : fmtDateShort(new Date(rangeStart + spanMs / 2)),
-    showTime ? fmtTimeShort(new Date(rangeEnd)) : fmtDateShort(new Date(rangeEnd))
-  ];
-  const heatByProject = /* @__PURE__ */ new Map();
-  for (const p of projectStats) {
-    heatByProject.set(p.id, {
-      tokens: Array(PROJECT_BUCKETS).fill(0),
-      requests: Array(PROJECT_BUCKETS).fill(0),
-      cost: Array(PROJECT_BUCKETS).fill(0)
-    });
-  }
-  for (const r of requests) {
-    if (!Number.isFinite(r.timestampMs)) continue;
-    const pid = projectIdentity(r).id;
-    const heat = heatByProject.get(pid);
-    if (!heat) continue;
-    const idx = Math.min(PROJECT_BUCKETS - 1, Math.max(0, Math.floor((r.timestampMs - rangeStart) / stepMs)));
-    heat.tokens[idx] += (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);
-    heat.requests[idx] += 1;
-    heat.cost[idx] += Number.isFinite(r.costUsd) ? r.costUsd : 0;
-  }
-  return {
-    totalProjects: projectStats.length,
-    bucketLabels,
-    axisTicks,
-    items: projectStats.map((p) => {
-      const heat = heatByProject.get(p.id);
-      return {
-        id: p.id,
-        name: p.name,
-        displayName: p.displayName,
-        path: p.path,
-        unassigned: p.unassigned,
-        requests: p.requests,
-        conversations: p.conversations,
-        activeDays: p.activeDays,
-        tokens: p.tokens,
-        cost: p.cost,
-        cacheHitPercent: p.cacheHitPercent,
-        heat: {
-          tokens: heat.tokens,
-          requests: heat.requests,
-          cost: heat.cost.map((v) => Number(v.toFixed(6)))
-        }
-      };
-    })
-  };
-}
-function buildOverviewPayload({
-  appDataDir: appDataDir2,
-  dataDir: dataDir2,
-  pricingStore: pricingStore2,
-  fxStore: fxStore2,
-  prefsStore: prefsStore2,
-  query = {},
-  now = Date.now()
-} = {}) {
-  const savedPrefs = prefsStore2 ? prefsStore2.get() : normalizePreferences();
-  const effectivePrefs = normalizePreferences({
-    range: query.range ?? savedPrefs.range,
-    currency: query.currency ?? savedPrefs.currency,
-    tokenUnit: query.tokenUnit ?? savedPrefs.tokenUnit,
-    pricingMode: query.pricingMode ?? savedPrefs.pricingMode
-  });
-  const dashboard = usageDashboard(appDataDir2, {
-    cacheDir: dataDir2,
-    force: query.force === true,
-    maxAgeMs: query.force === true ? 0 : void 0
-  });
-  const pricingState = pricingStore2.get();
-  const fxState = fxStore2.get();
-  const pricedRequests = dashboard.requests.map((r) => ({
-    ...r,
-    costUsd: estimateCost(r, pricingState.rates, { pricingMode: effectivePrefs.pricingMode })
-  }));
-  const validTimestamps = pricedRequests.map((r) => r.timestampMs).filter(Number.isFinite);
-  const oldestTimestamp = validTimestamps.length ? Math.min(...validTimestamps) : null;
-  const range = dateRange(effectivePrefs.range, now, {
-    start: query.start,
-    end: query.end,
-    oldestTimestamp: oldestTimestamp ?? now
-  });
-  const summary = summarizeRequests(pricedRequests, range);
-  const avgCost = summary.priced > 0 && summary.cost != null ? summary.cost / summary.priced : null;
-  const activeModels = summary.models.filter((m) => m.requests > 0);
-  return {
-    prefs: effectivePrefs,
-    fx: fxState,
-    pricing: {
-      mode: effectivePrefs.pricingMode,
-      checkedAt: pricingState.checkedAt,
-      status: pricingState.status,
-      rateCount: pricingState.rates.length
-    },
-    range,
-    summary: {
-      totalRequests: summary.requests.length,
-      success: summary.success,
-      errors: summary.errors,
-      tokens: summary.tokens,
-      inputTokens: summary.inputTokens,
-      cacheReadTokens: summary.cacheReadTokens,
-      outputTokens: summary.outputTokens,
-      cacheHitPercent: summary.cacheHitPercent,
-      cost: summary.cost,
-      priced: summary.priced,
-      avgCost,
-      points: summary.points
-    },
-    heatmap: buildHeatmap(summary.requests, range),
-    health: buildHealth(summary, range),
-    distribution: {
-      models: distributionModels(summary.models, 5)
-    },
-    projects: buildProjects(summary.requests, range),
-    models: activeModels,
-    updatedAtMs: dashboard.updatedAtMs || now
-  };
-}
-var RANGE_LABELS = {
-  "7d": "\u6700\u8FD1 7 \u5929",
-  today: "\u4ECA\u5929",
-  "24h": "\u6700\u8FD1 24 \u5C0F\u65F6",
-  yesterday: "\u6628\u5929",
-  week: "\u672C\u5468",
-  month: "\u672C\u6708",
-  "30d": "\u6700\u8FD1 30 \u5929",
-  all: "\u5168\u90E8\u65F6\u95F4",
-  custom: "\u81EA\u5B9A\u4E49\u65E5\u671F"
-};
-function formatTokenCount(value, unit) {
-  if (value == null || !Number.isFinite(Number(value))) return "-";
-  const v = Number(value);
-  if (unit === "zh") {
-    const strip = (s) => s.replace(/\.0+$|(\.\d*[1-9])0+$/, "$1");
-    if (Math.abs(v) >= 1e8) return `${strip((v / 1e8).toFixed(2))}\u4EBF`;
-    if (Math.abs(v) >= 1e4) return `${strip((v / 1e4).toFixed(Math.abs(v) >= 1e6 ? 1 : 2))}\u4E07`;
-    return String(Math.round(v));
-  }
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);
-}
-function formatMoney(value, currency, fxRate) {
-  if (value == null || !Number.isFinite(Number(value))) return "-";
-  const isCny = currency === "CNY";
-  const amt = isCny ? Number(value) * fxRate : Number(value);
-  const abs = Math.abs(amt);
-  return `${amt < 0 ? "-" : ""}${isCny ? "\xA5" : "$"}${abs.toFixed(abs !== 0 && abs < 0.01 ? 4 : 2)}`;
-}
-function formatOverviewTextSummary(payload) {
-  const { prefs, fx, range, summary, models } = payload;
-  const label = RANGE_LABELS[range.preset] || range.preset;
-  const lines = [
-    `## \u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\uFF08${label}\uFF09`,
-    `- \u7EDF\u8BA1\u8303\u56F4\uFF1A${range.startDate} \u81F3 ${range.endDate}`,
-    `- \u8BF7\u6C42\u6B21\u6570\uFF1A${summary.totalRequests}\uFF08\u6210\u529F ${summary.success}\uFF0C\u9519\u8BEF ${summary.errors}\uFF09`,
-    `- \u7D2F\u8BA1 Token\uFF1A${formatTokenCount(summary.tokens, prefs.tokenUnit)}\uFF08\u8F93\u5165 ${formatTokenCount(summary.inputTokens + summary.cacheReadTokens, prefs.tokenUnit)} / \u8F93\u51FA ${formatTokenCount(summary.outputTokens, prefs.tokenUnit)}\uFF09`,
-    `- \u7F13\u5B58\u547D\u4E2D\u7387\uFF1A${summary.cacheHitPercent == null ? "-" : `${summary.cacheHitPercent.toFixed(1)}%`}`,
-    `- \u53C2\u8003\u8D39\u7528\uFF08${prefs.pricingMode === "promo" ? "\u9996\u53D1\u4F18\u60E0" : "\u6807\u51C6\u4EF7"} / ${prefs.currency}\uFF09\uFF1A${formatMoney(summary.cost, prefs.currency, fx.rate)}`
-  ];
-  if (models.length) {
-    lines.push("- \u4E3B\u8981\u6A21\u578B\uFF1A");
-    for (const m of models.slice(0, 3)) {
-      lines.push(`  - ${m.id}\uFF1A${m.requests} \u6B21\uFF0C${formatTokenCount(m.tokens, prefs.tokenUnit)} Token\uFF0C${formatMoney(m.cost, prefs.currency, fx.rate)}`);
-    }
-  } else {
-    lines.push("- \u6B64\u65F6\u95F4\u8303\u56F4\u5185\u6682\u65E0\u672C\u5730\u8BF7\u6C42\u8BB0\u5F55\u3002");
-  }
-  return lines.join("\n");
-}
-
-// lib/updater.mjs
-import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname as dirname2, isAbsolute, join as join6, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
-import { pathToFileURL } from "node:url";
-import { inflateRawSync } from "node:zlib";
-var DEFAULT_REPO = "melo7up/agy-usage-reply";
-var DEFAULT_RELEASE_API_URL = `https://api.github.com/repos/${DEFAULT_REPO}/releases/latest`;
-var UPDATE_CACHE_FILE = "update-check.json";
-var DEFAULT_CHECK_TTL_MS = 6 * 60 * 60 * 1e3;
-var ALLOWED_GITHUB_HOSTS = /* @__PURE__ */ new Set([
-  "github.com",
-  "api.github.com",
-  "objects.githubusercontent.com",
-  "release-assets.githubusercontent.com",
-  "raw.githubusercontent.com",
-  "codeload.github.com"
-]);
-var CHECK_TIMEOUT_MS = 8e3;
-var DOWNLOAD_TIMEOUT_MS = 3e4;
-var MAX_RELEASE_NOTES_CHARS = 4e3;
-var MAX_ZIP_ENTRIES = 200;
-var MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
-var MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
-var MAX_SHA_FILE_BYTES = 64 * 1024;
-var CRC32_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let j2 = 0; j2 < 8; j2++) {
-      c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-function crc32(bytes) {
-  let crc = 4294967295;
-  for (let i = 0; i < bytes.length; i++) {
-    crc = CRC32_TABLE[(crc ^ bytes[i]) & 255] ^ crc >>> 8;
-  }
-  return (crc ^ 4294967295) >>> 0;
-}
-function sha256Hex(bytes) {
-  return createHash2("sha256").update(bytes).digest("hex");
-}
-function truncateText(value, maxChars = MAX_RELEASE_NOTES_CHARS) {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars - 1)}\u2026`;
-}
-function parseSemver(raw) {
-  if (typeof raw !== "string") return null;
-  const cleaned = raw.trim().replace(/^[vV]/, "").split("+")[0];
-  const match = cleaned.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
-  if (!match) return null;
-  const major = Number(match[1]);
-  const minor = Number(match[2]);
-  const patch = Number(match[3]);
-  if (![major, minor, patch].every(Number.isSafeInteger)) return null;
-  const prerelease = match[4] ? match[4].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) : [];
-  return { major, minor, patch, prerelease, normalized: `${major}.${minor}.${patch}${match[4] ? `-${match[4]}` : ""}` };
-}
-function compareSemver(a, b) {
-  const pa = parseSemver(a);
-  const pb = parseSemver(b);
-  if (!pa || !pb) return 0;
-  if (pa.major !== pb.major) return pa.major > pb.major ? 1 : -1;
-  if (pa.minor !== pb.minor) return pa.minor > pb.minor ? 1 : -1;
-  if (pa.patch !== pb.patch) return pa.patch > pb.patch ? 1 : -1;
-  const aPre = pa.prerelease;
-  const bPre = pb.prerelease;
-  if (aPre.length === 0 && bPre.length === 0) return 0;
-  if (aPre.length === 0) return 1;
-  if (bPre.length === 0) return -1;
-  const len = Math.max(aPre.length, bPre.length);
-  for (let i = 0; i < len; i++) {
-    if (i >= aPre.length) return -1;
-    if (i >= bPre.length) return 1;
-    const ai = aPre[i];
-    const bi = bPre[i];
-    if (ai === bi) continue;
-    const aNum = typeof ai === "number";
-    const bNum = typeof bi === "number";
-    if (aNum && bNum) return ai > bi ? 1 : -1;
-    if (aNum) return -1;
-    if (bNum) return 1;
-    return String(ai) > String(bi) ? 1 : -1;
-  }
-  return 0;
-}
-function isNewerVersion(remote, current) {
-  const pr = parseSemver(remote);
-  const pc = parseSemver(current);
-  if (!pr || !pc) return false;
-  return compareSemver(pr.normalized, pc.normalized) > 0;
-}
-function parseSha256Text(text) {
-  if (typeof text !== "string") return null;
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const prefixed = trimmed.match(/^sha256:([0-9a-fA-F]{64})$/);
-  if (prefixed) return prefixed[1].toLowerCase();
-  const line = trimmed.split(/\r?\n/)[0].trim();
-  const match = line.match(/^([0-9a-fA-F]{64})(?:\s+\*?.+)?$/);
-  return match ? match[1].toLowerCase() : null;
-}
-function getAllowedOrigin(releaseApiUrl2) {
-  if (!releaseApiUrl2 || releaseApiUrl2 === DEFAULT_RELEASE_API_URL) return null;
-  try {
-    return new URL(releaseApiUrl2).origin;
-  } catch {
-    return null;
-  }
-}
-function isAllowedDownloadUrl(rawUrl, { releaseApiUrl: releaseApiUrl2 = DEFAULT_RELEASE_API_URL } = {}) {
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    return false;
-  }
-  const customOrigin = getAllowedOrigin(releaseApiUrl2);
-  if (customOrigin && parsed.origin === customOrigin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
-    return true;
-  }
-  return parsed.protocol === "https:" && ALLOWED_GITHUB_HOSTS.has(parsed.hostname.toLowerCase());
-}
-function normalizeZipEntryName(rawName) {
-  if (typeof rawName !== "string" || !rawName || rawName.includes("\0")) {
-    throw new Error("\u538B\u7F29\u5305\u5305\u542B\u975E\u6CD5\u6587\u4EF6\u8DEF\u5F84");
-  }
-  const unixPath = rawName.replaceAll("\\", "/");
-  if (unixPath.startsWith("/") || /^[A-Za-z]:/.test(unixPath)) {
-    throw new Error(`\u538B\u7F29\u5305\u5305\u542B\u7EDD\u5BF9\u8DEF\u5F84\uFF1A${rawName}`);
-  }
-  const isDir = unixPath.endsWith("/");
-  const normalized = posix.normalize(unixPath);
-  if (normalized === ".." || normalized.startsWith("../") || normalized.includes("/../")) {
-    throw new Error(`\u538B\u7F29\u5305\u5305\u542B\u8D8A\u754C\u8DEF\u5F84\uFF1A${rawName}`);
-  }
-  return { relPath: isDir ? normalized.replace(/\/+$/, "") : normalized, isDir };
-}
-function ensureInsideDir(baseDir, relPath) {
-  const resolvedBase = resolve3(baseDir);
-  const resolvedTarget = resolve3(resolvedBase, relPath);
-  const rel = relative(resolvedBase, resolvedTarget);
-  if (rel.startsWith("..") || isAbsolute(rel)) {
-    throw new Error(`\u538B\u7F29\u5305\u8DEF\u5F84\u8D8A\u754C\uFF1A${relPath}`);
-  }
-  if (resolvedTarget !== resolvedBase && !resolvedTarget.startsWith(resolvedBase + sep2)) {
-    throw new Error(`\u538B\u7F29\u5305\u8DEF\u5F84\u8D8A\u754C\uFF1A${relPath}`);
-  }
-  return resolvedTarget;
-}
-function findEocdOffset(buf) {
-  const minOffset = Math.max(0, buf.length - 65557);
-  for (let i = buf.length - 22; i >= minOffset; i--) {
-    if (buf.readUInt32LE(i) === 101010256) {
-      return i;
-    }
-  }
-  return -1;
-}
-function extractZipBuffer(zipBuffer, destDir) {
-  const buf = Buffer.isBuffer(zipBuffer) ? zipBuffer : Buffer.from(zipBuffer);
-  if (buf.length < 22) {
-    throw new Error("\u66F4\u65B0\u5305\u4E0D\u662F\u6709\u6548\u7684 ZIP \u6587\u4EF6");
-  }
-  const eocdOffset = findEocdOffset(buf);
-  if (eocdOffset < 0) {
-    throw new Error("\u66F4\u65B0\u5305\u7F3A\u5C11 ZIP \u7ED3\u675F\u76EE\u5F55\u8BB0\u5F55");
-  }
-  const entryCount = buf.readUInt16LE(eocdOffset + 10);
-  const cdSize = buf.readUInt32LE(eocdOffset + 12);
-  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
-  if (entryCount === 0 || entryCount > MAX_ZIP_ENTRIES) {
-    throw new Error(`\u66F4\u65B0\u5305\u6761\u76EE\u6570\u91CF\u5F02\u5E38\uFF08${entryCount}\uFF09`);
-  }
-  if (cdOffset + cdSize > buf.length) {
-    throw new Error("\u66F4\u65B0\u5305\u4E2D\u592E\u76EE\u5F55\u5DF2\u635F\u574F");
-  }
-  const resolvedDest = resolve3(destDir);
-  mkdirSync3(resolvedDest, { recursive: true });
-  let cursor = cdOffset;
-  let totalBytes = 0;
-  const topDirs = /* @__PURE__ */ new Set();
-  let hasRootPluginJson = false;
-  for (let i = 0; i < entryCount; i++) {
-    if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== 33639248) {
-      throw new Error("\u66F4\u65B0\u5305\u4E2D\u592E\u76EE\u5F55\u6761\u76EE\u5DF2\u635F\u574F");
-    }
-    const method = buf.readUInt16LE(cursor + 10);
-    const expectedCrc = buf.readUInt32LE(cursor + 16);
-    const compSize = buf.readUInt32LE(cursor + 20);
-    const uncompSize = buf.readUInt32LE(cursor + 24);
-    const nameLen = buf.readUInt16LE(cursor + 28);
-    const extraLen = buf.readUInt16LE(cursor + 30);
-    const commentLen = buf.readUInt16LE(cursor + 32);
-    const localHeaderOffset = buf.readUInt32LE(cursor + 42);
-    const nameEnd = cursor + 46 + nameLen;
-    if (nameEnd > buf.length) {
-      throw new Error("\u66F4\u65B0\u5305\u6587\u4EF6\u540D\u5B57\u6BB5\u8D8A\u754C");
-    }
-    const rawName = buf.subarray(cursor + 46, nameEnd).toString("utf8");
-    cursor = nameEnd + extraLen + commentLen;
-    const { relPath, isDir } = normalizeZipEntryName(rawName);
-    if (!relPath || relPath === ".") continue;
-    const segments = relPath.split("/").filter(Boolean);
-    if (segments.length === 1 && relPath === "plugin.json" && !isDir) {
-      hasRootPluginJson = true;
-    } else if (segments.length > 0) {
-      topDirs.add(segments[0]);
-    }
-    const outPath = ensureInsideDir(resolvedDest, relPath);
-    if (isDir) {
-      mkdirSync3(outPath, { recursive: true });
-      continue;
-    }
-    if (localHeaderOffset + 30 > buf.length || buf.readUInt32LE(localHeaderOffset) !== 67324752) {
-      throw new Error(`\u66F4\u65B0\u5305\u672C\u5730\u6587\u4EF6\u5934\u635F\u574F\uFF1A${rawName}`);
-    }
-    const localNameLen = buf.readUInt16LE(localHeaderOffset + 26);
-    const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
-    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
-    const dataEnd = dataStart + compSize;
-    if (dataEnd > buf.length) {
-      throw new Error(`\u66F4\u65B0\u5305\u6570\u636E\u6BB5\u8D8A\u754C\uFF1A${rawName}`);
-    }
-    if (totalBytes + uncompSize > MAX_ZIP_TOTAL_BYTES) {
-      throw new Error("\u66F4\u65B0\u5305\u89E3\u538B\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
-    }
-    const compBytes = buf.subarray(dataStart, dataEnd);
-    let fileBytes;
-    if (method === 0) {
-      fileBytes = compBytes;
-    } else if (method === 8) {
-      fileBytes = inflateRawSync(compBytes, { maxOutputLength: MAX_ZIP_TOTAL_BYTES - totalBytes + 1 });
-    } else {
-      throw new Error(`\u4E0D\u652F\u6301\u7684 ZIP \u538B\u7F29\u65B9\u5F0F\uFF08${method}\uFF09\uFF1A${rawName}`);
-    }
-    if (fileBytes.length !== uncompSize) {
-      throw new Error(`\u66F4\u65B0\u5305\u6587\u4EF6\u5927\u5C0F\u6821\u9A8C\u5931\u8D25\uFF1A${rawName}`);
-    }
-    const actualCrc = crc32(fileBytes);
-    if (actualCrc !== expectedCrc) {
-      throw new Error(`\u66F4\u65B0\u5305 CRC32 \u6821\u9A8C\u5931\u8D25\uFF1A${rawName}`);
-    }
-    totalBytes += fileBytes.length;
-    mkdirSync3(dirname2(outPath), { recursive: true });
-    writeFileSync2(outPath, fileBytes);
-  }
-  if (hasRootPluginJson) {
-    return resolvedDest;
-  }
-  if (topDirs.size === 1) {
-    const candidate = join6(resolvedDest, [...topDirs][0]);
-    if (existsSync6(join6(candidate, "plugin.json"))) {
-      return candidate;
-    }
-  }
-  throw new Error("\u66F4\u65B0\u5305\u4E2D\u672A\u627E\u5230\u6709\u6548\u7684 plugin.json");
-}
-function inspectInstallTarget(pluginDir2) {
-  if (!pluginDir2) {
-    return { canSelfUpdate: false, reason: "unmanaged-dir" };
-  }
-  const resolved = resolve3(pluginDir2);
-  if (existsSync6(join6(resolved, ".git"))) {
-    return { canSelfUpdate: false, reason: "dev-repo" };
-  }
-  try {
-    const manifestPath = join6(resolved, "plugin.json");
-    const installMetaPath = join6(resolved, INSTALL_MANIFEST_FILE);
-    if (!existsSync6(manifestPath) || !existsSync6(installMetaPath)) {
-      return { canSelfUpdate: false, reason: "unmanaged-dir" };
-    }
-    const manifest = JSON.parse(readFileSync5(manifestPath, "utf8"));
-    const installMeta = JSON.parse(readFileSync5(installMetaPath, "utf8"));
-    if (manifest?.name !== PLUGIN_NAME || installMeta?.name !== PLUGIN_NAME) {
-      return { canSelfUpdate: false, reason: "unmanaged-dir" };
-    }
-    return { canSelfUpdate: true, reason: null };
-  } catch {
-    return { canSelfUpdate: false, reason: "unmanaged-dir" };
-  }
-}
-function selectReleaseAssets(assets) {
-  if (!Array.isArray(assets) || assets.length === 0) {
-    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };
-  }
-  const zipAssets = assets.filter((a) => typeof a?.name === "string" && /\.zip$/i.test(a.name) && typeof a?.browser_download_url === "string");
-  const preferredZip = zipAssets.find((a) => /^agy-usage-stats-v.*\.zip$/i.test(a.name)) || (zipAssets.length === 1 ? zipAssets[0] : null);
-  if (!preferredZip) {
-    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };
-  }
-  const shaName = `${preferredZip.name}.sha256`;
-  const shaAsset = assets.find((a) => typeof a?.name === "string" && a.name === shaName && typeof a?.browser_download_url === "string");
-  const assetDigest = parseSha256Text(preferredZip.digest);
-  const size = Number(preferredZip.size);
-  return {
-    assetName: preferredZip.name,
-    assetUrl: preferredZip.browser_download_url,
-    assetSize: Number.isFinite(size) && size >= 0 ? size : null,
-    sha256AssetUrl: shaAsset?.browser_download_url || null,
-    assetDigest
-  };
-}
-async function readResponseBufferWithLimit(res, maxBytes) {
-  const contentLength = Number(res.headers?.get?.("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
-  }
-  if (typeof res.arrayBuffer === "function") {
-    const ab = await res.arrayBuffer();
-    const buf2 = Buffer.from(ab);
-    if (buf2.length > maxBytes) {
-      throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
-    }
-    return buf2;
-  }
-  const text = await res.text();
-  const buf = Buffer.from(text, "utf8");
-  if (buf.length > maxBytes) {
-    throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
-  }
-  return buf;
-}
-function createUpdateStore({
-  dataDir: dataDir2,
-  pluginDir: pluginDir2,
-  currentVersion = "1.0.0",
-  offline: offline2 = false,
-  releaseApiUrl: releaseApiUrl2 = DEFAULT_RELEASE_API_URL,
-  fetcher = globalThis.fetch,
-  ttlMs = DEFAULT_CHECK_TTL_MS,
-  platform = process.platform,
-  env = process.env,
-  home,
-  execPath
-} = {}) {
-  const cachePath = join6(dataDir2, UPDATE_CACHE_FILE);
-  let inFlightCheck = null;
-  let inFlightApply = null;
-  let isChecking = false;
-  let isUpdating = false;
-  let appliedVersion = null;
-  let lastError = null;
-  let lastStatus = offline2 ? "offline" : "idle";
-  const readCache = () => {
-    try {
-      if (!existsSync6(cachePath)) return {};
-      const parsed = JSON.parse(readFileSync5(cachePath, "utf8"));
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
-  };
-  const writeCache = (record2) => {
-    try {
-      atomicWriteJson(cachePath, record2);
-    } catch {
-    }
-  };
-  const hasValidAsset = (cache3) => {
-    if (!cache3?.assetUrl || !isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl: releaseApiUrl2 })) return false;
-    const hasShaAsset = Boolean(cache3.sha256AssetUrl && isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl: releaseApiUrl2 }));
-    const hasDigest = Boolean(parseSha256Text(cache3.assetDigest));
-    return hasShaAsset || hasDigest;
-  };
-  const getState = () => {
-    const cache3 = readCache();
-    const latestVersion = parseSemver(cache3.latestVersion)?.normalized || null;
-    const normCurrent = parseSemver(currentVersion)?.normalized || String(currentVersion || "1.0.0");
-    const hasUpdate = Boolean(latestVersion && isNewerVersion(latestVersion, normCurrent) && latestVersion !== appliedVersion);
-    const dismissedVersion = typeof cache3.dismissedVersion === "string" && cache3.dismissedVersion ? cache3.dismissedVersion : null;
-    const isDismissed = Boolean(hasUpdate && dismissedVersion && latestVersion === dismissedVersion);
-    const targetInfo = inspectInstallTarget(pluginDir2);
-    const hasAsset = hasValidAsset(cache3);
-    let cannotUpdateReason = null;
-    if (offline2) cannotUpdateReason = "offline";
-    else if (!targetInfo.canSelfUpdate) cannotUpdateReason = targetInfo.reason;
-    else if (hasUpdate && !hasAsset) cannotUpdateReason = "missing-asset";
-    let status = lastStatus;
-    if (appliedVersion) status = "applied";
-    else if (isUpdating) status = "updating";
-    else if (isChecking) status = "checking";
-    else if (offline2) status = "offline";
-    else if (lastError) status = "error";
-    else if (hasUpdate) status = "available";
-    else if (cache3.checkedAt) status = "up-to-date";
-    return {
-      currentVersion: normCurrent,
-      latestVersion,
-      hasUpdate,
-      dismissedVersion,
-      isDismissed,
-      releaseName: typeof cache3.releaseName === "string" && cache3.releaseName ? cache3.releaseName : null,
-      releaseNotes: truncateText(cache3.releaseNotes),
-      releaseUrl: typeof cache3.releaseUrl === "string" && cache3.releaseUrl ? cache3.releaseUrl : null,
-      publishedAt: typeof cache3.publishedAt === "string" && cache3.publishedAt ? cache3.publishedAt : null,
-      assetName: typeof cache3.assetName === "string" && cache3.assetName ? cache3.assetName : null,
-      assetSize: Number.isFinite(Number(cache3.assetSize)) ? Number(cache3.assetSize) : null,
-      hasAsset,
-      canSelfUpdate: targetInfo.canSelfUpdate,
-      cannotUpdateReason,
-      checkedAt: typeof cache3.checkedAt === "string" && cache3.checkedAt ? cache3.checkedAt : null,
-      status,
-      appliedVersion,
-      requiresRestart: Boolean(appliedVersion),
-      error: lastError
-    };
-  };
-  const isStale = () => {
-    const cache3 = readCache();
-    const checkedMs = Date.parse(cache3.checkedAt || "");
-    return !Number.isFinite(checkedMs) || Date.now() - checkedMs >= ttlMs;
-  };
-  const dismissVersion = (version2) => {
-    const cache3 = readCache();
-    const normalized = typeof version2 === "string" && version2.trim() ? parseSemver(version2)?.normalized || version2.trim() : null;
-    writeCache({ ...cache3, dismissedVersion: normalized });
-    return getState();
-  };
-  const check2 = async ({ force = false } = {}) => {
-    if (offline2) {
-      lastStatus = "offline";
-      lastError = null;
-      return getState();
-    }
-    if (!force && !isStale()) {
-      return getState();
-    }
-    if (inFlightCheck) return inFlightCheck;
-    const run = (async () => {
-      isChecking = true;
-      lastError = null;
-      const prev = readCache();
-      try {
-        const headers = {
-          Accept: "application/vnd.github+json",
-          "User-Agent": `${PLUGIN_NAME}/${currentVersion}`,
-          "X-GitHub-Api-Version": "2022-11-28"
-        };
-        if (prev.etag && prev.latestVersion) {
-          headers["If-None-Match"] = prev.etag;
-        }
-        const res = await fetcher(releaseApiUrl2, {
-          headers,
-          signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
-        });
-        const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
-        if (res.status === 304) {
-          writeCache({ ...prev, checkedAt });
-          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";
-          isChecking = false;
-          return getState();
-        }
-        if (res.status === 404) {
-          writeCache({
-            ...prev,
-            latestVersion: parseSemver(currentVersion)?.normalized || String(currentVersion),
-            releaseName: null,
-            releaseNotes: "",
-            releaseUrl: null,
-            publishedAt: null,
-            assetName: null,
-            assetUrl: null,
-            assetSize: null,
-            sha256AssetUrl: null,
-            assetDigest: null,
-            etag: null,
-            checkedAt
-          });
-          lastStatus = "up-to-date";
-          isChecking = false;
-          return getState();
-        }
-        if (res.status === 403 || res.status === 429) {
-          lastError = "GitHub API \u8BF7\u6C42\u9891\u7387\u53D7\u9650\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5";
-          lastStatus = "error";
-          throw new Error(lastError);
-        }
-        if (!res.ok) {
-          lastError = `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF08HTTP ${res.status}\uFF09`;
-          lastStatus = "error";
-          throw new Error(lastError);
-        }
-        const data = typeof res.text === "function" ? JSON.parse(await res.text()) : await res.json();
-        if (data?.draft || data?.prerelease) {
-          writeCache({
-            ...prev,
-            checkedAt,
-            etag: res.headers?.get?.("etag") || prev.etag || null
-          });
-          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";
-          isChecking = false;
-          return getState();
-        }
-        const parsedTag = parseSemver(data?.tag_name || "");
-        if (!parsedTag) {
-          lastError = "\u8FDC\u7AEF Release \u7248\u672C\u53F7\u683C\u5F0F\u65E0\u6548";
-          lastStatus = "error";
-          throw new Error(lastError);
-        }
-        const assets = selectReleaseAssets(data?.assets);
-        const etag = res.headers?.get?.("etag") || null;
-        writeCache({
-          ...prev,
-          latestVersion: parsedTag.normalized,
-          releaseName: typeof data?.name === "string" && data.name.trim() ? data.name.trim() : `v${parsedTag.normalized}`,
-          releaseNotes: truncateText(data?.body || ""),
-          releaseUrl: typeof data?.html_url === "string" ? data.html_url : null,
-          publishedAt: typeof data?.published_at === "string" ? data.published_at : null,
-          assetName: assets.assetName,
-          assetUrl: assets.assetUrl,
-          assetSize: assets.assetSize,
-          sha256AssetUrl: assets.sha256AssetUrl,
-          assetDigest: assets.assetDigest,
-          etag,
-          checkedAt
-        });
-        lastStatus = isNewerVersion(parsedTag.normalized, currentVersion) ? "available" : "up-to-date";
-        isChecking = false;
-        return getState();
-      } catch (err) {
-        if (!lastError) {
-          lastError = err?.message || "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5";
-        }
-        lastStatus = "error";
-        throw err;
-      } finally {
-        isChecking = false;
-        if (inFlightCheck === run) inFlightCheck = null;
-      }
-    })();
-    inFlightCheck = run;
-    return run;
-  };
-  const checkSafe = (opts) => check2(opts).catch(() => getState());
-  const applyUpdate = async ({ expectedVersion, onBeforeWrite } = {}) => {
-    if (inFlightApply) return inFlightApply;
-    const normExpected = expectedVersion ? parseSemver(expectedVersion)?.normalized || expectedVersion : null;
-    if (appliedVersion && (!normExpected || normExpected === appliedVersion)) {
-      return getState();
-    }
-    const run = (async () => {
-      isUpdating = true;
-      lastError = null;
-      let tempRoot = null;
-      try {
-        if (offline2) {
-          throw new Error("\u5F53\u524D\u5904\u4E8E\u79BB\u7EBF\u6A21\u5F0F\uFF0C\u65E0\u6CD5\u4E0B\u8F7D\u66F4\u65B0");
-        }
-        const targetInfo = inspectInstallTarget(pluginDir2);
-        if (!targetInfo.canSelfUpdate) {
-          throw new Error(targetInfo.reason === "dev-repo" ? "\u5F53\u524D\u8FD0\u884C\u4E8E\u6E90\u7801\u5F00\u53D1\u76EE\u5F55\uFF0C\u8BF7\u4F7F\u7528 git pull \u66F4\u65B0" : "\u5F53\u524D\u63D2\u4EF6\u76EE\u5F55\u7F3A\u5C11\u5B89\u88C5\u6E05\u5355\uFF0C\u8BF7\u624B\u52A8\u4E0B\u8F7D Release \u5305\u66F4\u65B0");
-        }
-        const cache3 = readCache();
-        const state = getState();
-        if (!state.hasUpdate || !state.latestVersion) {
-          throw new Error("\u5F53\u524D\u6CA1\u6709\u53EF\u5B89\u88C5\u7684\u65B0\u7248\u672C");
-        }
-        if (normExpected && state.latestVersion !== normExpected) {
-          throw new Error(`\u76EE\u6807\u7248\u672C\u5DF2\u53D8\u5316\uFF08\u671F\u671B v${normExpected}\uFF0C\u5F53\u524D\u6700\u65B0 v${state.latestVersion}\uFF09`);
-        }
-        if (!state.hasAsset || !cache3.assetUrl) {
-          throw new Error("\u8BE5 Release \u7F3A\u5C11\u5B89\u88C5\u5305\u6216 SHA-256 \u6821\u9A8C\u4FE1\u606F");
-        }
-        if (!isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl: releaseApiUrl2 })) {
-          throw new Error("\u66F4\u65B0\u5305\u4E0B\u8F7D\u5730\u5740\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
-        }
-        const zipRes = await fetcher(cache3.assetUrl, {
-          headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` },
-          signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
-        });
-        if (!zipRes.ok) {
-          throw new Error(`\u4E0B\u8F7D\u66F4\u65B0\u5305\u5931\u8D25\uFF08HTTP ${zipRes.status}\uFF09`);
-        }
-        if (zipRes.url && !isAllowedDownloadUrl(zipRes.url, { releaseApiUrl: releaseApiUrl2 })) {
-          throw new Error("\u66F4\u65B0\u5305\u91CD\u5B9A\u5411\u76EE\u6807\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
-        }
-        const zipBuffer = await readResponseBufferWithLimit(zipRes, MAX_DOWNLOAD_BYTES);
-        let shaFromAsset = null;
-        if (cache3.sha256AssetUrl) {
-          if (!isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl: releaseApiUrl2 })) {
-            throw new Error("\u6821\u9A8C\u6587\u4EF6\u4E0B\u8F7D\u5730\u5740\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
-          }
-          const shaRes = await fetcher(cache3.sha256AssetUrl, {
-            headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` },
-            signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
-          });
-          if (!shaRes.ok) {
-            throw new Error(`\u4E0B\u8F7D\u6821\u9A8C\u6587\u4EF6\u5931\u8D25\uFF08HTTP ${shaRes.status}\uFF09`);
-          }
-          if (shaRes.url && !isAllowedDownloadUrl(shaRes.url, { releaseApiUrl: releaseApiUrl2 })) {
-            throw new Error("\u6821\u9A8C\u6587\u4EF6\u91CD\u5B9A\u5411\u76EE\u6807\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
-          }
-          const shaBuf = await readResponseBufferWithLimit(shaRes, MAX_SHA_FILE_BYTES);
-          shaFromAsset = parseSha256Text(shaBuf.toString("utf8"));
-          if (!shaFromAsset) {
-            throw new Error("\u6821\u9A8C\u6587\u4EF6\u5185\u5BB9\u683C\u5F0F\u65E0\u6548");
-          }
-        }
-        const shaFromDigest = parseSha256Text(cache3.assetDigest);
-        if (shaFromAsset && shaFromDigest && shaFromAsset !== shaFromDigest) {
-          throw new Error("Release \u6821\u9A8C\u6587\u4EF6\u4E0E GitHub \u6458\u8981\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
-        }
-        const expectedSha = shaFromAsset || shaFromDigest;
-        if (!expectedSha) {
-          throw new Error("\u7F3A\u5C11\u6709\u6548\u7684 SHA-256 \u6821\u9A8C\u6458\u8981\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
-        }
-        const actualSha = sha256Hex(zipBuffer);
-        if (actualSha !== expectedSha) {
-          throw new Error("\u66F4\u65B0\u5305 SHA-256 \u6821\u9A8C\u4E0D\u5339\u914D\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
-        }
-        tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-update-"));
-        const extractedRoot = extractZipBuffer(zipBuffer, tempRoot);
-        const extractedManifest = JSON.parse(readFileSync5(join6(extractedRoot, "plugin.json"), "utf8"));
-        if (extractedManifest?.name !== PLUGIN_NAME) {
-          throw new Error("\u66F4\u65B0\u5305\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D");
-        }
-        const extractedVersion = parseSemver(extractedManifest?.version || "")?.normalized;
-        if (!extractedVersion || extractedVersion !== state.latestVersion) {
-          throw new Error(`\u66F4\u65B0\u5305\u7248\u672C\u4E0D\u5339\u914D\uFF08\u671F\u671B v${state.latestVersion}\uFF0C\u5B9E\u9645 ${extractedManifest?.version || "unknown"}\uFF09`);
-        }
-        if (typeof onBeforeWrite === "function") {
-          onBeforeWrite();
-        }
-        let activeInstallPlugin = installPlugin;
-        const extractedInstallerPath = join6(extractedRoot, "lib", "installer.mjs");
-        if (existsSync6(extractedInstallerPath)) {
-          try {
-            const mod = await import(`${pathToFileURL(extractedInstallerPath).href}?t=${Date.now()}`);
-            if (typeof mod?.installPlugin === "function") {
-              activeInstallPlugin = mod.installPlugin;
-            }
-          } catch {
-          }
-        }
-        activeInstallPlugin({
-          source: extractedRoot,
-          targetDir: pluginDir2,
-          ...home ? { home } : {},
-          platform,
-          env,
-          ...execPath ? { execPath } : {}
-        });
-        appliedVersion = state.latestVersion;
-        lastStatus = "applied";
-        lastError = null;
-        isUpdating = false;
-        return getState();
-      } catch (err) {
-        lastError = err?.message || "\u66F4\u65B0\u5931\u8D25";
-        lastStatus = "error";
-        throw err;
-      } finally {
-        isUpdating = false;
-        if (tempRoot) {
-          try {
-            rmSync2(tempRoot, { recursive: true, force: true });
-          } catch {
-          }
-        }
-        if (inFlightApply === run) inFlightApply = null;
-      }
-    })();
-    inFlightApply = run;
-    return run;
-  };
-  return {
-    getState,
-    isStale,
-    dismissVersion,
-    check: check2,
-    checkSafe,
-    applyUpdate
-  };
-}
 
 // src/server.mjs
 var APP_URI = "ui://agy-usage-stats/overview.html";
 var SERVER_NAME = "agy-usage-stats";
-var FALLBACK_VERSION = true ? "1.1.0" : "1.0.0";
-var HOST_LOCALE_FILE = "host-locale.json";
-function normalizeLocale(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return /^zh(?:[-_]|$)/i.test(trimmed) ? "zh" : "en";
-}
-function titleForLanguage(lang) {
-  return lang === "zh" ? "\u7528\u91CF\u7EDF\u8BA1" : "Usage";
-}
-function detectSystemLanguage(env = process.env) {
-  for (const key of ["LC_ALL", "LC_MESSAGES", "LANG"]) {
-    const raw = typeof env?.[key] === "string" ? env[key].trim() : "";
-    if (!raw || /^(?:C|POSIX)(?:\.|$)/i.test(raw)) continue;
-    const detected = normalizeLocale(raw);
-    if (detected) return detected;
-  }
-  const fallback = Intl.DateTimeFormat().resolvedOptions().locale || "en";
-  return normalizeLocale(fallback) || "en";
-}
-function createHostLocaleStore(directory) {
-  const filePath = join7(directory, HOST_LOCALE_FILE);
-  return {
-    get() {
-      try {
-        if (!existsSync7(filePath)) return null;
-        const parsed = JSON.parse(readFileSync6(filePath, "utf8"));
-        return normalizeLocale(parsed?.lang);
-      } catch {
-        return null;
-      }
-    },
-    set(lang) {
-      const normalized = normalizeLocale(lang) || "en";
-      if (this.get() === normalized && existsSync7(filePath)) return normalized;
-      atomicWriteJson(filePath, { lang: normalized });
-      return normalized;
-    }
-  };
-}
 function buildOpenToolMeta(title) {
   return {
     ui: { resourceUri: APP_URI },
@@ -39655,65 +36974,54 @@ function parseArgs(argv) {
   }
   return opts;
 }
-function readPluginVersion(dir) {
+function readOptionalFile(filePath) {
   try {
-    const manifestPath = join7(dir, "plugin.json");
-    if (!existsSync7(manifestPath)) return FALLBACK_VERSION;
-    const parsed = JSON.parse(readFileSync6(manifestPath, "utf8"));
-    const ver = typeof parsed?.version === "string" ? parsed.version.trim() : "";
-    return ver || FALLBACK_VERSION;
+    return existsSync5(filePath) ? readFileSync4(filePath, "utf8") : null;
   } catch {
-    return FALLBACK_VERSION;
+    return null;
   }
 }
 var cli = parseArgs(process.argv.slice(2));
 var offline = cli.offline || process.env.USAGE_STATS_OFFLINE === "1";
-var dataDir = resolve4(
-  cleanPathArg(cli.dataDir) || cleanPathArg(process.env.PLUGIN_DATA) || join7(homedir3(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats")
+var dataDir = resolve3(
+  cleanPathArg(cli.dataDir) || cleanPathArg(process.env.PLUGIN_DATA) || join5(homedir3(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats")
 );
-var appDataDir = resolve4(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir());
-var scriptDir = dirname3(fileURLToPath(import.meta.url));
-var pluginDir = resolve4(cleanPathArg(cli.pluginDir) || join7(scriptDir, ".."));
+var appDataDir = resolve3(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir());
+var scriptDir = dirname2(fileURLToPath(import.meta.url));
+var pluginDir = resolve3(cleanPathArg(cli.pluginDir) || join5(scriptDir, ".."));
 var releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
-var runningVersion = readPluginVersion(pluginDir);
+var htmlPath = resolve3(
+  cleanPathArg(cli.htmlPath) || cleanPathArg(process.env.USAGE_STATS_APP_HTML) || join5(scriptDir, "usage-app.html")
+);
+var coreModulePath = join5(scriptDir, "server-core.mjs");
 try {
-  if (true) {
-    reconcileHookRuntimeFiles({
-      pluginDir,
-      hooksJsonText: '{\n  "turn-duration": {\n    "PostInvocation": [\n      {\n        "type": "command",\n        "command": "node dist/turn-duration-hook.mjs",\n        "timeout": 5\n      }\n    ]\n  }\n}\n',
-      hookScriptText: '// lib/turn-duration.mjs\nimport { existsSync, readFileSync } from "node:fs";\nimport { homedir } from "node:os";\nimport { join } from "node:path";\nfunction getDefaultPluginDataDir() {\n  return process.env.PLUGIN_DATA || join(homedir(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats");\n}\nfunction formatDurationMs(ms) {\n  const value = Number(ms);\n  if (!Number.isFinite(value) || value < 0) return "0s";\n  if (value < 1e3) return "<1s";\n  const totalSec = Math.round(value / 1e3);\n  if (totalSec < 60) return `${totalSec}s`;\n  if (totalSec < 3600) {\n    const m2 = Math.floor(totalSec / 60);\n    const s2 = totalSec % 60;\n    return s2 === 0 ? `${m2}m` : `${m2}m ${s2}s`;\n  }\n  const h = Math.floor(totalSec / 3600);\n  const rem = totalSec % 3600;\n  const m = Math.floor(rem / 60);\n  const s = rem % 60;\n  if (s === 0) return `${h}h ${m}m`;\n  return `${h}h ${m}m ${s}s`;\n}\nfunction formatTokenCount(value, unit = "compact") {\n  if (value == null || !Number.isFinite(Number(value))) return "-";\n  const v = Number(value);\n  if (unit === "zh") {\n    const strip = (s) => s.replace(/\\.0+$|(\\.\\d*[1-9])0+$/, "$1");\n    if (Math.abs(v) >= 1e8) return `${strip((v / 1e8).toFixed(2))}\\u4EBF`;\n    if (Math.abs(v) >= 1e4) return `${strip((v / 1e4).toFixed(Math.abs(v) >= 1e6 ? 1 : 2))}\\u4E07`;\n    return String(Math.round(v));\n  }\n  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);\n}\nfunction readTokenUnit(dataDir = getDefaultPluginDataDir()) {\n  if (!dataDir) return "compact";\n  try {\n    const prefsPath = join(dataDir, "preferences.json");\n    if (!existsSync(prefsPath)) return "compact";\n    const parsed = JSON.parse(readFileSync(prefsPath, "utf8"));\n    return (parsed == null ? void 0 : parsed.tokenUnit) === "zh" ? "zh" : "compact";\n  } catch {\n    return "compact";\n  }\n}\nfunction formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens = 0, tokenUnit = "compact" }) {\n  const dur = formatDurationMs(durationMs);\n  const parts = [`\\u23F1 \\u672C\\u8F6E\\u8017\\u65F6 ${dur}`, `${requestCount} \\u6B21\\u8BF7\\u6C42`];\n  if (Number.isFinite(totalTokens) && totalTokens > 0) {\n    parts.push(`${formatTokenCount(totalTokens, tokenUnit)} Token`);\n  }\n  return `\\`${parts.join(" \\xB7 ")}\\``;\n}\nfunction parseTranscriptLines(rawText) {\n  if (typeof rawText !== "string" || !rawText) return [];\n  const lines = rawText.split(/\\r?\\n/);\n  const steps = [];\n  for (const line of lines) {\n    const trimmed = line.trim();\n    if (!trimmed) continue;\n    try {\n      const parsed = JSON.parse(trimmed);\n      if (parsed && typeof parsed === "object") steps.push(parsed);\n    } catch {\n    }\n  }\n  return steps;\n}\nfunction unquoteArg(val) {\n  if (typeof val !== "string") return val;\n  const s = val.trim();\n  if (s.startsWith(\'"\') && s.endsWith(\'"\') || s.startsWith("[") && s.endsWith("]") || s.startsWith("{") && s.endsWith("}") || s === "true" || s === "false" || s === "null") {\n    try {\n      return JSON.parse(s);\n    } catch {\n      return val;\n    }\n  }\n  return val;\n}\nfunction isUiOnlySystemMessage(step) {\n  return Boolean(\n    (step == null ? void 0 : step.type) === "SYSTEM_MESSAGE" && step.source === "SYSTEM_SDK" && !step.error && (step.content === void 0 || step.content === null || step.content === "") && (!Array.isArray(step.media) || step.media.length === 0)\n  );\n}\nfunction hasPendingAsyncWork(turnSteps) {\n  const pendingTasks = /* @__PURE__ */ new Set();\n  const pendingSubagents = /* @__PURE__ */ new Set();\n  const knownSubagents = /* @__PURE__ */ new Set();\n  let lastCalls = [];\n  let callCursor = 0;\n  for (const step of turnSteps) {\n    if (step.type === "PLANNER_RESPONSE") {\n      lastCalls = Array.isArray(step.tool_calls) ? step.tool_calls : [];\n      callCursor = 0;\n    } else if (step.type === "GENERIC") {\n      const call = lastCalls[callCursor++] || null;\n      const name = (call == null ? void 0 : call.name) || "";\n      const args = (call == null ? void 0 : call.args) && typeof call.args === "object" ? call.args : {};\n      const txt = typeof step.content === "string" ? step.content : "";\n      const canStartTask = step.status === "RUNNING" || name === "run_command" || name === "schedule" || name === "run_workflow";\n      const taskMatch = canStartTask ? txt.match(/^(?:Created At:[^\\n]*\\r?\\n)?Tool is running as a background task with task id:\\s*([^\\s]+)/i) : null;\n      if (taskMatch) {\n        const isDaemon = unquoteArg(args.IsDaemon) === true;\n        if (!isDaemon) pendingTasks.add(taskMatch[1]);\n      }\n      if (name === "manage_task" && unquoteArg(args.Action) === "kill") {\n        const tid = String(unquoteArg(args.TaskId) || "");\n        if (tid) {\n          for (const existing of [...pendingTasks]) {\n            if (existing === tid || existing.endsWith(`/${tid}`)) pendingTasks.delete(existing);\n          }\n        }\n      }\n      const subMatch = name === "invoke_subagent" ? txt.match(/^(?:(?:Created|Completed) At:[^\\n]*\\r?\\n)*Created the following subagent:\\s*\\{[\\s\\S]*?"conversationId"\\s*:\\s*"([^"]+)"/i) : null;\n      if (subMatch) {\n        knownSubagents.add(subMatch[1]);\n        pendingSubagents.add(subMatch[1]);\n      }\n      if (name === "send_message" && (!step.status || step.status === "DONE") && !step.error) {\n        const rec = String(unquoteArg(args.Recipient) || "");\n        if (rec && knownSubagents.has(rec)) pendingSubagents.add(rec);\n      }\n      if (name === "manage_subagents") {\n        const action = unquoteArg(args.Action);\n        if (action === "kill_all") {\n          pendingSubagents.clear();\n        } else if (action === "kill") {\n          const ids = unquoteArg(args.ConversationIds);\n          if (Array.isArray(ids)) {\n            for (const id of ids) pendingSubagents.delete(String(id));\n          }\n        }\n      }\n    } else if (step.type === "SYSTEM_MESSAGE") {\n      const txt = typeof step.content === "string" ? step.content : "";\n      for (const m of txt.matchAll(/Task id "([^"]+)" (?:finished|failed|cancelled|canceled|terminated|stopped)/gi)) {\n        pendingTasks.delete(m[1]);\n      }\n      const msgMatches = [...txt.matchAll(/\\[Message\\]\\s+timestamp=[^\\s]+\\s+sender=([^\\s]+)/g)];\n      for (let i = 0; i < msgMatches.length; i++) {\n        const sender = msgMatches[i][1];\n        const blockStart = msgMatches[i].index;\n        const blockEnd = i + 1 < msgMatches.length ? msgMatches[i + 1].index : txt.length;\n        const block = txt.slice(blockStart, blockEnd);\n        if (pendingSubagents.has(sender)) {\n          pendingSubagents.delete(sender);\n        }\n        if (pendingTasks.has(sender) && !/is still running after/i.test(block)) {\n          pendingTasks.delete(sender);\n        }\n      }\n    }\n  }\n  return pendingTasks.size > 0 || pendingSubagents.size > 0;\n}\nfunction evaluatePostInvocation(hookInput, options = {}) {\n  var _a, _b, _c;\n  const transcriptPath = hookInput == null ? void 0 : hookInput.transcriptPath;\n  if (typeof transcriptPath !== "string" || !transcriptPath.trim()) return {};\n  let rawText;\n  try {\n    if (!existsSync(transcriptPath)) return {};\n    rawText = readFileSync(transcriptPath, "utf8");\n  } catch {\n    return {};\n  }\n  const steps = parseTranscriptLines(rawText);\n  if (!steps.length) return {};\n  let lastUserIdx = -1;\n  for (let i = steps.length - 1; i >= 0; i--) {\n    if (((_a = steps[i]) == null ? void 0 : _a.type) === "USER_INPUT") {\n      lastUserIdx = i;\n      break;\n    }\n  }\n  if (lastUserIdx < 0) return {};\n  const turnSteps = steps.slice(lastUserIdx);\n  let newestIdx = -1;\n  for (let i = turnSteps.length - 1; i >= 0; i--) {\n    if (!isUiOnlySystemMessage(turnSteps[i])) {\n      newestIdx = i;\n      break;\n    }\n  }\n  if (newestIdx < 0 || newestIdx < turnSteps.length - 1) return {};\n  const newest = turnSteps[newestIdx];\n  if (newest.type !== "PLANNER_RESPONSE") return {};\n  if (Array.isArray(newest.tool_calls) && newest.tool_calls.length > 0) return {};\n  if (newest.error) return {};\n  if (newest.status === "ERROR" || newest.status === "CANCELED" || newest.status === "CANCELLED") return {};\n  if (typeof newest.content !== "string" || !newest.content.trim()) return {};\n  if (Number.isInteger(hookInput.initialNumSteps) && Number.isInteger(newest.step_index) && newest.step_index < hookInput.initialNumSteps) {\n    return {};\n  }\n  if (hasPendingAsyncWork(turnSteps)) return {};\n  const plannerSteps = turnSteps.filter((step) => step.type === "PLANNER_RESPONSE");\n  if (!plannerSteps.length) return {};\n  let startMs = Date.parse(((_b = turnSteps[0]) == null ? void 0 : _b.created_at) || "");\n  if (!Number.isFinite(startMs)) {\n    startMs = Date.parse(((_c = plannerSteps[0]) == null ? void 0 : _c.created_at) || "");\n  }\n  if (!Number.isFinite(startMs)) return {};\n  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();\n  const durationMs = Math.max(0, nowMs - startMs);\n  const requestCount = plannerSteps.length;\n  const totalTokens = plannerSteps.reduce(\n    (sum, p) => sum + (Number(p.input_tokens) || 0) + (Number(p.cache_read_tokens) || 0) + (Number(p.output_tokens) || 0),\n    0\n  );\n  const dataDir = options.dataDir !== void 0 ? options.dataDir : getDefaultPluginDataDir();\n  const tokenUnit = readTokenUnit(dataDir);\n  const markdown = formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens, tokenUnit });\n  return {\n    injectSteps: [\n      {\n        systemMessage: {\n          systemMessage: "",\n          metadata: {\n            user_markdown: markdown\n          }\n        }\n      }\n    ]\n  };\n}\n\n// src/turn-duration-hook.mjs\nfunction readStdin() {\n  return new Promise((resolve) => {\n    const chunks = [];\n    process.stdin.on("data", (chunk) => chunks.push(chunk));\n    process.stdin.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));\n    process.stdin.on("error", () => resolve(""));\n  });\n}\nvoid (async () => {\n  try {\n    const raw = await readStdin();\n    const input = raw.trim() ? JSON.parse(raw) : {};\n    const result = evaluatePostInvocation(input, { dataDir: getDefaultPluginDataDir() });\n    process.stdout.write(`${JSON.stringify(result)}\n`);\n  } catch {\n    process.stdout.write("{}\\n");\n  }\n})();\n'
-    });
-  }
+  reconcileManagedRuntimeFiles({
+    pluginDir,
+    hooksJsonText: true ? '{\n  "turn-duration": {\n    "PostInvocation": [\n      {\n        "type": "command",\n        "command": "node dist/turn-duration-hook.mjs",\n        "timeout": 5\n      }\n    ]\n  }\n}\n' : void 0,
+    hookScriptText: true ? '// lib/turn-duration.mjs\nimport { existsSync, readFileSync } from "node:fs";\nimport { homedir } from "node:os";\nimport { join } from "node:path";\nfunction getDefaultPluginDataDir() {\n  return process.env.PLUGIN_DATA || join(homedir(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats");\n}\nfunction formatDurationMs(ms) {\n  const value = Number(ms);\n  if (!Number.isFinite(value) || value < 0) return "0s";\n  if (value < 1e3) return "<1s";\n  const totalSec = Math.round(value / 1e3);\n  if (totalSec < 60) return `${totalSec}s`;\n  if (totalSec < 3600) {\n    const m2 = Math.floor(totalSec / 60);\n    const s2 = totalSec % 60;\n    return s2 === 0 ? `${m2}m` : `${m2}m ${s2}s`;\n  }\n  const h = Math.floor(totalSec / 3600);\n  const rem = totalSec % 3600;\n  const m = Math.floor(rem / 60);\n  const s = rem % 60;\n  if (s === 0) return `${h}h ${m}m`;\n  return `${h}h ${m}m ${s}s`;\n}\nfunction formatTokenCount(value, unit = "compact") {\n  if (value == null || !Number.isFinite(Number(value))) return "-";\n  const v = Number(value);\n  if (unit === "zh") {\n    const strip = (s) => s.replace(/\\.0+$|(\\.\\d*[1-9])0+$/, "$1");\n    if (Math.abs(v) >= 1e8) return `${strip((v / 1e8).toFixed(2))}\\u4EBF`;\n    if (Math.abs(v) >= 1e4) return `${strip((v / 1e4).toFixed(Math.abs(v) >= 1e6 ? 1 : 2))}\\u4E07`;\n    return String(Math.round(v));\n  }\n  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);\n}\nfunction readTokenUnit(dataDir = getDefaultPluginDataDir()) {\n  if (!dataDir) return "compact";\n  try {\n    const prefsPath = join(dataDir, "preferences.json");\n    if (!existsSync(prefsPath)) return "compact";\n    const parsed = JSON.parse(readFileSync(prefsPath, "utf8"));\n    return (parsed == null ? void 0 : parsed.tokenUnit) === "zh" ? "zh" : "compact";\n  } catch {\n    return "compact";\n  }\n}\nfunction formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens = 0, tokenUnit = "compact" }) {\n  const dur = formatDurationMs(durationMs);\n  const parts = [`\\u23F1 \\u672C\\u8F6E\\u8017\\u65F6 ${dur}`, `${requestCount} \\u6B21\\u8BF7\\u6C42`];\n  if (Number.isFinite(totalTokens) && totalTokens > 0) {\n    parts.push(`${formatTokenCount(totalTokens, tokenUnit)} Token`);\n  }\n  return `\\`${parts.join(" \\xB7 ")}\\``;\n}\nfunction parseTranscriptLines(rawText) {\n  if (typeof rawText !== "string" || !rawText) return [];\n  const lines = rawText.split(/\\r?\\n/);\n  const steps = [];\n  for (const line of lines) {\n    const trimmed = line.trim();\n    if (!trimmed) continue;\n    try {\n      const parsed = JSON.parse(trimmed);\n      if (parsed && typeof parsed === "object") steps.push(parsed);\n    } catch {\n    }\n  }\n  return steps;\n}\nfunction unquoteArg(val) {\n  if (typeof val !== "string") return val;\n  const s = val.trim();\n  if (s.startsWith(\'"\') && s.endsWith(\'"\') || s.startsWith("[") && s.endsWith("]") || s.startsWith("{") && s.endsWith("}") || s === "true" || s === "false" || s === "null") {\n    try {\n      return JSON.parse(s);\n    } catch {\n      return val;\n    }\n  }\n  return val;\n}\nfunction isUiOnlySystemMessage(step) {\n  return Boolean(\n    (step == null ? void 0 : step.type) === "SYSTEM_MESSAGE" && step.source === "SYSTEM_SDK" && !step.error && (step.content === void 0 || step.content === null || step.content === "") && (!Array.isArray(step.media) || step.media.length === 0)\n  );\n}\nfunction hasPendingAsyncWork(turnSteps) {\n  const pendingTasks = /* @__PURE__ */ new Set();\n  const pendingSubagents = /* @__PURE__ */ new Set();\n  const knownSubagents = /* @__PURE__ */ new Set();\n  let lastCalls = [];\n  let callCursor = 0;\n  for (const step of turnSteps) {\n    if (step.type === "PLANNER_RESPONSE") {\n      lastCalls = Array.isArray(step.tool_calls) ? step.tool_calls : [];\n      callCursor = 0;\n    } else if (step.type === "GENERIC") {\n      const call = lastCalls[callCursor++] || null;\n      const name = (call == null ? void 0 : call.name) || "";\n      const args = (call == null ? void 0 : call.args) && typeof call.args === "object" ? call.args : {};\n      const txt = typeof step.content === "string" ? step.content : "";\n      const canStartTask = step.status === "RUNNING" || name === "run_command" || name === "schedule" || name === "run_workflow";\n      const taskMatch = canStartTask ? txt.match(/^(?:Created At:[^\\n]*\\r?\\n)?Tool is running as a background task with task id:\\s*([^\\s]+)/i) : null;\n      if (taskMatch) {\n        const isDaemon = unquoteArg(args.IsDaemon) === true;\n        if (!isDaemon) pendingTasks.add(taskMatch[1]);\n      }\n      if (name === "manage_task" && unquoteArg(args.Action) === "kill") {\n        const tid = String(unquoteArg(args.TaskId) || "");\n        if (tid) {\n          for (const existing of [...pendingTasks]) {\n            if (existing === tid || existing.endsWith(`/${tid}`)) pendingTasks.delete(existing);\n          }\n        }\n      }\n      const subMatch = name === "invoke_subagent" ? txt.match(/^(?:(?:Created|Completed) At:[^\\n]*\\r?\\n)*Created the following subagent:\\s*\\{[\\s\\S]*?"conversationId"\\s*:\\s*"([^"]+)"/i) : null;\n      if (subMatch) {\n        knownSubagents.add(subMatch[1]);\n        pendingSubagents.add(subMatch[1]);\n      }\n      if (name === "send_message" && (!step.status || step.status === "DONE") && !step.error) {\n        const rec = String(unquoteArg(args.Recipient) || "");\n        if (rec && knownSubagents.has(rec)) pendingSubagents.add(rec);\n      }\n      if (name === "manage_subagents") {\n        const action = unquoteArg(args.Action);\n        if (action === "kill_all") {\n          pendingSubagents.clear();\n        } else if (action === "kill") {\n          const ids = unquoteArg(args.ConversationIds);\n          if (Array.isArray(ids)) {\n            for (const id of ids) pendingSubagents.delete(String(id));\n          }\n        }\n      }\n    } else if (step.type === "SYSTEM_MESSAGE") {\n      const txt = typeof step.content === "string" ? step.content : "";\n      for (const m of txt.matchAll(/Task id "([^"]+)" (?:finished|failed|cancelled|canceled|terminated|stopped)/gi)) {\n        pendingTasks.delete(m[1]);\n      }\n      const msgMatches = [...txt.matchAll(/\\[Message\\]\\s+timestamp=[^\\s]+\\s+sender=([^\\s]+)/g)];\n      for (let i = 0; i < msgMatches.length; i++) {\n        const sender = msgMatches[i][1];\n        const blockStart = msgMatches[i].index;\n        const blockEnd = i + 1 < msgMatches.length ? msgMatches[i + 1].index : txt.length;\n        const block = txt.slice(blockStart, blockEnd);\n        if (pendingSubagents.has(sender)) {\n          pendingSubagents.delete(sender);\n        }\n        if (pendingTasks.has(sender) && !/is still running after/i.test(block)) {\n          pendingTasks.delete(sender);\n        }\n      }\n    }\n  }\n  return pendingTasks.size > 0 || pendingSubagents.size > 0;\n}\nfunction evaluatePostInvocation(hookInput, options = {}) {\n  var _a, _b, _c;\n  const transcriptPath = hookInput == null ? void 0 : hookInput.transcriptPath;\n  if (typeof transcriptPath !== "string" || !transcriptPath.trim()) return {};\n  let rawText;\n  try {\n    if (!existsSync(transcriptPath)) return {};\n    rawText = readFileSync(transcriptPath, "utf8");\n  } catch {\n    return {};\n  }\n  const steps = parseTranscriptLines(rawText);\n  if (!steps.length) return {};\n  let lastUserIdx = -1;\n  for (let i = steps.length - 1; i >= 0; i--) {\n    if (((_a = steps[i]) == null ? void 0 : _a.type) === "USER_INPUT") {\n      lastUserIdx = i;\n      break;\n    }\n  }\n  if (lastUserIdx < 0) return {};\n  const turnSteps = steps.slice(lastUserIdx);\n  let newestIdx = -1;\n  for (let i = turnSteps.length - 1; i >= 0; i--) {\n    if (!isUiOnlySystemMessage(turnSteps[i])) {\n      newestIdx = i;\n      break;\n    }\n  }\n  if (newestIdx < 0 || newestIdx < turnSteps.length - 1) return {};\n  const newest = turnSteps[newestIdx];\n  if (newest.type !== "PLANNER_RESPONSE") return {};\n  if (Array.isArray(newest.tool_calls) && newest.tool_calls.length > 0) return {};\n  if (newest.error) return {};\n  if (newest.status === "ERROR" || newest.status === "CANCELED" || newest.status === "CANCELLED") return {};\n  if (typeof newest.content !== "string" || !newest.content.trim()) return {};\n  if (Number.isInteger(hookInput.initialNumSteps) && Number.isInteger(newest.step_index) && newest.step_index < hookInput.initialNumSteps) {\n    return {};\n  }\n  if (hasPendingAsyncWork(turnSteps)) return {};\n  const plannerSteps = turnSteps.filter((step) => step.type === "PLANNER_RESPONSE");\n  if (!plannerSteps.length) return {};\n  let startMs = Date.parse(((_b = turnSteps[0]) == null ? void 0 : _b.created_at) || "");\n  if (!Number.isFinite(startMs)) {\n    startMs = Date.parse(((_c = plannerSteps[0]) == null ? void 0 : _c.created_at) || "");\n  }\n  if (!Number.isFinite(startMs)) return {};\n  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();\n  const durationMs = Math.max(0, nowMs - startMs);\n  const requestCount = plannerSteps.length;\n  const totalTokens = plannerSteps.reduce(\n    (sum, p) => sum + (Number(p.input_tokens) || 0) + (Number(p.cache_read_tokens) || 0) + (Number(p.output_tokens) || 0),\n    0\n  );\n  const dataDir = options.dataDir !== void 0 ? options.dataDir : getDefaultPluginDataDir();\n  const tokenUnit = readTokenUnit(dataDir);\n  const markdown = formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens, tokenUnit });\n  return {\n    injectSteps: [\n      {\n        systemMessage: {\n          systemMessage: "",\n          metadata: {\n            user_markdown: markdown\n          }\n        }\n      }\n    ]\n  };\n}\n\n// src/turn-duration-hook.mjs\nfunction readStdin() {\n  return new Promise((resolve) => {\n    const chunks = [];\n    process.stdin.on("data", (chunk) => chunks.push(chunk));\n    process.stdin.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));\n    process.stdin.on("error", () => resolve(""));\n  });\n}\nvoid (async () => {\n  try {\n    const raw = await readStdin();\n    const input = raw.trim() ? JSON.parse(raw) : {};\n    const result = evaluatePostInvocation(input, { dataDir: getDefaultPluginDataDir() });\n    process.stdout.write(`${JSON.stringify(result)}\n`);\n  } catch {\n    process.stdout.write("{}\\n");\n  }\n})();\n' : void 0,
+    serverCoreText: true ? 'var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {\n  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]\n}) : x)(function(x) {\n  if (typeof require !== "undefined") return require.apply(this, arguments);\n  throw Error(\'Dynamic require of "\' + x + \'" is not supported\');\n});\n\n// src/server-core.mjs\nimport { existsSync as existsSync7, readFileSync as readFileSync6, statSync as statSync3 } from "node:fs";\nimport { join as join7 } from "node:path";\n\n// lib/analytics.mjs\nimport { existsSync as existsSync2, readdirSync, readFileSync, statSync as statSync2 } from "node:fs";\nimport { homedir } from "node:os";\nimport { join as join2, resolve, sep } from "node:path";\n\n// lib/atomic-fs.mjs\nimport { chmodSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";\nimport { dirname } from "node:path";\nimport { randomUUID } from "node:crypto";\nvar RETRYABLE_RENAME_CODES = /* @__PURE__ */ new Set(["EPERM", "EBUSY", "EACCES"]);\nvar SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));\nfunction syncWaitMs(ms) {\n  if (!(ms > 0)) return;\n  try {\n    Atomics.wait(SLEEP_BUFFER, 0, 0, ms);\n  } catch {\n    const deadline = Date.now() + ms;\n    while (Date.now() < deadline) {\n    }\n  }\n}\nfunction atomicWriteFile(filePath, content, { encoding = "utf8", mode, dirMode } = {}) {\n  const dir = dirname(filePath);\n  mkdirSync(dir, dirMode != null ? { recursive: true, mode: dirMode } : { recursive: true });\n  const temp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;\n  let renamed = false;\n  try {\n    const isBinary = Buffer.isBuffer(content) || ArrayBuffer.isView(content);\n    const writeOpts = {\n      flag: "wx",\n      ...isBinary ? {} : { encoding },\n      ...mode != null ? { mode } : {}\n    };\n    writeFileSync(temp, content, writeOpts);\n    if (process.platform !== "win32" && mode != null) {\n      try {\n        chmodSync(temp, mode);\n      } catch {\n      }\n    }\n    const retryUntil = performance.now() + 1500;\n    for (let attempt = 0; ; attempt++) {\n      try {\n        renameSync(temp, filePath);\n        renamed = true;\n        break;\n      } catch (err) {\n        const remaining = retryUntil - performance.now();\n        if (process.platform !== "win32" || !RETRYABLE_RENAME_CODES.has(err?.code) || remaining <= 0) throw err;\n        syncWaitMs(Math.min(remaining, 10 * (attempt + 1) + Math.random() * 15, 120));\n      }\n    }\n    if (process.platform !== "win32" && mode != null) {\n      try {\n        chmodSync(filePath, mode);\n      } catch {\n      }\n    }\n  } finally {\n    if (!renamed) {\n      try {\n        unlinkSync(temp);\n      } catch {\n      }\n    }\n  }\n}\nfunction atomicWriteJson(filePath, data, opts = {}) {\n  const { pretty = true, ...writeOpts } = opts || {};\n  const serialized = (pretty === false ? JSON.stringify(data) : JSON.stringify(data, null, 2)) + "\\n";\n  return atomicWriteFile(filePath, serialized, { encoding: "utf8", ...writeOpts });\n}\n\n// lib/database.mjs\nimport { createRequire } from "node:module";\nimport { existsSync, statSync } from "node:fs";\nimport { join } from "node:path";\n\n// lib/protobuf.mjs\nfunction fields(bytes) {\n  const data = Buffer.from(bytes || []);\n  const result = /* @__PURE__ */ new Map();\n  let offset = 0;\n  const varint = () => {\n    let value = 0n;\n    for (let shift = 0n; shift < 70n && offset < data.length; shift += 7n) {\n      const byte = data[offset++];\n      value |= BigInt(byte & 127) << shift;\n      if (!(byte & 128)) return value;\n    }\n    throw new Error("Invalid protobuf varint");\n  };\n  while (offset < data.length) {\n    const key = Number(varint());\n    const number = key >>> 3;\n    const wire = key & 7;\n    if (!number) throw new Error("Invalid protobuf field");\n    let value;\n    if (wire === 0) value = Number(BigInt.asIntN(64, varint()));\n    else if ([1, 2, 5].includes(wire)) {\n      const length = wire === 2 ? Number(varint()) : wire === 1 ? 8 : 4;\n      if (length < 0 || offset + length > data.length) throw new Error("Truncated protobuf");\n      value = data.subarray(offset, offset + length);\n      offset += length;\n    } else throw new Error("Unsupported protobuf wire type");\n    if (!result.has(number)) result.set(number, []);\n    result.get(number).push(value);\n  }\n  return result;\n}\nvar first = (map, number, fallback = null) => map.get(number)?.[0] ?? fallback;\nvar nested = (map, number) => fields(first(map, number));\nvar string = (map, number) => Buffer.from(first(map, number, [])).toString("utf8");\nfunction milliseconds(bytes) {\n  if (!bytes) return null;\n  const map = fields(bytes);\n  return first(map, 1, 0) * 1e3 + first(map, 2, 0) / 1e6;\n}\n\n// lib/database.mjs\nvar DatabaseSync;\ntry {\n  ({ DatabaseSync } = process.getBuiltinModule?.("node:sqlite") || (typeof import.meta?.url === "string" && import.meta.url.startsWith("file:") ? createRequire(import.meta.url)("node:sqlite") : typeof __require === "function" ? __require("node:sqlite") : {}));\n} catch {\n}\nvar cache = /* @__PURE__ */ new Map();\nvar KNOWN_MODEL_ENUMS = /* @__PURE__ */ new Map([\n  [342, "GPT-OSS 120B (Medium)"],\n  [1016, "Gemini 3.1 Pro (High)"],\n  [1026, "Claude Opus 4.6 (Thinking)"],\n  [1035, "Claude Sonnet 4.6 (Thinking)"],\n  [1071, "Gemini 3.6 Flash (High)"],\n  [1132, "Gemini 3.5 Flash (High)"],\n  [1298, "Gemini 3.7 Flash"],\n  [1318, "Gemini 3.8 Flash (High)"],\n  [1319, "Gemini 3.8 Flash (Medium)"],\n  [1320, "Gemini 3.8 Flash"],\n  [1401, "Claude Opus 5.5 (Medium)"],\n  [1402, "Claude Opus 5.5 (High)"],\n  [1417, "Gemini Argon (High)"],\n  [1418, "Gemini Argon (Medium)"],\n  [1419, "Gemini Argon (Low)"],\n  [1427, "Gemini Carbon (High)"],\n  [1437, "Gemini Carbon (Medium)"],\n  [1525, "Gemini Hydrogen (High)"],\n  [1526, "Gemini Hydrogen (Medium)"],\n  [1527, "Gemini Hydrogen (Low)"],\n  [1528, "Gemini Hydrogen (XHigh)"],\n  [1530, "Gemini Hydrogen (High)"],\n  [1531, "Gemini Hydrogen (XHigh)"],\n  [1532, "Gemini Neon (High)"],\n  [1533, "Gemini Neon (Medium)"],\n  [1535, "Gemini Neon (XHigh)"],\n  [1537, "Orchestrator (Neon)"],\n  [1667, "Orchestrator (Carbon)"],\n  [1668, "Orchestrator (Argon)"],\n  [1669, "Gemini Hydrogen (Orchestrator)"]\n]);\nfunction decodeGeneration(bytes) {\n  const generation = fields(bytes);\n  const chat = nested(generation, 1);\n  const plannerConfig = nested(generation, 3);\n  const planExecute = nested(plannerConfig, 60);\n  const usage = nested(chat, 4);\n  const start = nested(chat, 9);\n  const context = nested(start, 10);\n  const breakdown = nested(context, 3);\n  const modelEnum = first(chat, 3, 0) || null;\n  const executionModelEnum = first(planExecute, 1, 0) || null;\n  return {\n    executionId: string(generation, 4),\n    error: string(generation, 5),\n    stepIndices: (generation.get(2) || []).flatMap((value) => {\n      if (typeof value === "number") return [value];\n      const indices = [];\n      let index = 0, shift = 0;\n      for (const byte of value) {\n        index |= (byte & 127) << shift;\n        if (byte & 128) shift += 7;\n        else {\n          indices.push(index);\n          index = 0;\n          shift = 0;\n        }\n      }\n      return indices;\n    }),\n    modelName: string(chat, 21) || string(chat, 19),\n    modelEnum,\n    executionModelEnum,\n    role: executionModelEnum ? modelEnum === executionModelEnum ? "execution" : "planner" : "",\n    providerInputTokens: usage.has(2) || usage.has(5) ? first(usage, 2, 0) + first(usage, 5, 0) : null,\n    inputTokens: first(usage, 2, 0),\n    cacheReadTokens: first(usage, 5, 0),\n    outputTokens: first(usage, 3, 0),\n    thinkingTokens: first(usage, 9, 0),\n    responseTokens: first(usage, 10, 0),\n    requestId: (() => {\n      for (const entryBytes of chat.get(20) || []) {\n        const entry = fields(entryBytes);\n        if (string(entry, 1) === "request_id") return string(entry, 2);\n      }\n      return "";\n    })(),\n    retries: first(chat, 14, 0),\n    retryErrors: (chat.get(17) || []).map((entryBytes) => string(fields(entryBytes), 3)).filter(Boolean),\n    ttftMs: milliseconds(first(chat, 11)),\n    streamingMs: milliseconds(first(chat, 12)),\n    context: first(context, 4, 0) > 0 ? {\n      usedTokens: first(context, 1, 0),\n      maxTokens: first(context, 4),\n      categories: (breakdown.get(1) || []).map((groupBytes, index) => {\n        const group = fields(groupBytes);\n        const children = (group.get(5) || []).map((childBytes) => {\n          const child = fields(childBytes);\n          return { label: string(child, 1), tokens: first(child, 3, 0) };\n        });\n        return { key: `group-${index}`, label: string(group, 1), tokens: first(group, 4, 0), children, tone: "active" };\n      })\n    } : null\n  };\n}\nfunction estimateTextTokens(text = "") {\n  if (!text) return 0;\n  let cjk = 0;\n  for (let i = 0; i < text.length; i++) {\n    const code = text.charCodeAt(i);\n    if (code >= 19968 && code <= 40959 || code >= 13312 && code <= 19903 || code >= 12288 && code <= 12351 || code >= 65280 && code <= 65519) cjk++;\n  }\n  const other = text.length - cjk;\n  return Math.ceil(cjk * 1.15 + other / 3.8);\n}\nfunction decodeCheckpointTokens(stepPayload) {\n  if (!stepPayload || !stepPayload.length) return 0;\n  try {\n    const payload = fields(stepPayload);\n    const cp = nested(payload, 30);\n    if (!cp || !cp.size) return 0;\n    const summary = string(cp, 5);\n    let tokens = estimateTextTokens(summary);\n    for (const reqBuf of cp.get(30) || []) {\n      if (typeof reqBuf === "number") continue;\n      const reqText = string(fields(reqBuf), 1);\n      tokens += estimateTextTokens(reqText);\n    }\n    const artifactCount = (cp.get(14) || []).length;\n    tokens += Math.min(artifactCount, 200) * 35;\n    return tokens > 0 ? Math.max(500, tokens) : 0;\n  } catch {\n    return 0;\n  }\n}\nfunction classifyCheckpoint(stepPayload, { status = null, hasStatus = false, hasPayload = true } = {}) {\n  if (!hasPayload) {\n    return { isCompaction: !hasStatus || status === 3 || status === 5, summaryTokens: 0 };\n  }\n  if (stepPayload && stepPayload.length) {\n    try {\n      const payload = fields(stepPayload);\n      const cp = nested(payload, 30);\n      if (cp && cp.size) {\n        if (string(cp, 5)) {\n          return { isCompaction: true, summaryTokens: decodeCheckpointTokens(stepPayload) };\n        }\n        return { isCompaction: false, summaryTokens: 0 };\n      }\n      if (hasStatus && status === 5) {\n        return { isCompaction: true, summaryTokens: 0 };\n      }\n      return { isCompaction: false, summaryTokens: 0 };\n    } catch {\n      return { isCompaction: false, summaryTokens: 0 };\n    }\n  }\n  if (hasStatus && status === 5) {\n    return { isCompaction: true, summaryTokens: 0 };\n  }\n  return { isCompaction: false, summaryTokens: 0 };\n}\nfunction fieldString(map, number) {\n  const val = first(map, number);\n  return val && typeof val !== "number" ? Buffer.from(val).toString("utf8") : "";\n}\nfunction parseWorkspaceUri(uri = "") {\n  const raw = String(uri || "").trim();\n  if (!raw) return null;\n  let path = raw;\n  if (/^file:\\/\\//i.test(path)) {\n    path = path.replace(/^file:\\/\\//i, "");\n    if (/^localhost\\//i.test(path)) path = path.slice("localhost".length);\n  } else if (/^vscode-remote:\\/\\//i.test(path)) {\n    path = path.replace(/^vscode-remote:\\/\\/[^/]*/i, "");\n  }\n  try {\n    path = decodeURIComponent(path);\n  } catch {\n  }\n  path = path.replace(/\\\\/g, "/");\n  if (/^\\/[a-zA-Z]:(?:\\/|$)/.test(path)) path = path.slice(1);\n  if (path.length > 1) path = path.replace(/\\/+$/, "");\n  if (!path) return null;\n  const segments = path.split("/").filter(Boolean);\n  const name = segments.at(-1) || path;\n  return { name, path };\n}\nfunction decodeWorkspaceMetadata(bytes) {\n  if (!bytes || !bytes.length) return null;\n  try {\n    const root = fields(bytes);\n    for (const buf of root.get(1) || []) {\n      if (!buf || typeof buf === "number" || !buf.length) continue;\n      try {\n        const w = fields(buf);\n        const parsed = parseWorkspaceUri(fieldString(w, 1) || fieldString(w, 2));\n        if (parsed) return parsed;\n      } catch {\n      }\n    }\n  } catch {\n  }\n  return null;\n}\nfunction readDatabase(appDataDir, conversationId, { force = false } = {}) {\n  const dbPath = join(appDataDir, "conversations", `${conversationId}.db`);\n  if (!DatabaseSync || !existsSync(dbPath)) return null;\n  const stamp = [dbPath, `${dbPath}-wal`].map((p) => {\n    try {\n      const s = statSync(p);\n      return `${s.mtimeMs}:${s.size}`;\n    } catch {\n      return "";\n    }\n  }).join("|");\n  const cached = cache.get(dbPath);\n  if (!force && cached?.stamp === stamp) return cached.value;\n  let db;\n  try {\n    db = new DatabaseSync(dbPath, { readOnly: true });\n    db.exec("PRAGMA query_only=ON; PRAGMA busy_timeout=1000;");\n    const generations = [];\n    const coveredSteps = /* @__PURE__ */ new Set();\n    const coveredRequestIds = /* @__PURE__ */ new Set();\n    for (const row of db.prepare("SELECT idx, data FROM gen_metadata ORDER BY idx").all()) {\n      try {\n        const g = { index: row.idx, ...decodeGeneration(row.data) };\n        generations.push(g);\n        for (const si of g.stepIndices || []) coveredSteps.add(si);\n        if (g.requestId) coveredRequestIds.add(g.requestId);\n      } catch {\n      }\n    }\n    const genModelsByStep = [];\n    for (const g of generations) {\n      const resolved = g.modelName || KNOWN_MODEL_ENUMS.get(g.modelEnum);\n      if (!resolved) continue;\n      const maxStep = Array.isArray(g.stepIndices) && g.stepIndices.length ? Math.max(...g.stepIndices) : -1;\n      genModelsByStep.push({ step: maxStep, genIndex: g.index, modelEnum: g.modelEnum || null, modelName: resolved });\n    }\n    const resolvePrecedingModel = (stepIdx, modelEnum) => {\n      let best = null, matchingEnum = null;\n      const later = (a, b) => !b || a.step > b.step || a.step === b.step && a.genIndex > b.genIndex;\n      for (const item of genModelsByStep) {\n        if (item.step < 0 || item.step >= stepIdx) continue;\n        if (later(item, best)) best = item;\n        if (modelEnum && item.modelEnum === modelEnum && later(item, matchingEnum)) matchingEnum = item;\n      }\n      return matchingEnum?.modelName || KNOWN_MODEL_ENUMS.get(modelEnum) || best?.modelName || "";\n    };\n    const times = /* @__PURE__ */ new Map();\n    const checkpointSteps = [];\n    const checkpointRequests = [];\n    const checkpointRows = [];\n    const cols = db.prepare("PRAGMA table_info(steps)").all().map((col) => col.name);\n    const hasStepType = cols.includes("step_type");\n    const hasStatus = cols.includes("status");\n    const hasPayload = cols.includes("step_payload");\n    const stepQuery = hasStepType ? `SELECT idx, step_type${hasStatus ? ", status" : ""}, metadata FROM steps ORDER BY idx` : "SELECT idx, metadata FROM steps ORDER BY idx";\n    for (const row of db.prepare(stepQuery).all()) {\n      try {\n        const f = fields(row.metadata);\n        const createdMs = milliseconds(first(f, 1));\n        const viewableMs = milliseconds(first(f, 6));\n        const finishedMs = milliseconds(first(f, 7));\n        const completedMs = milliseconds(first(f, 8));\n        const startedMs = milliseconds(first(f, 32));\n        times.set(row.idx, { createdMs, viewableMs, finishedMs, completedMs, startedMs });\n        if (hasStepType && row.step_type === 23) {\n          checkpointRows.push({\n            idx: row.idx,\n            status: hasStatus ? row.status : null,\n            metaFields: f,\n            createdMs,\n            finishedMs,\n            completedMs,\n            startedMs\n          });\n        }\n      } catch {\n        if (hasStepType && row.step_type === 23) {\n          checkpointRows.push({\n            idx: row.idx,\n            status: hasStatus ? row.status : null,\n            metaFields: null,\n            createdMs: null,\n            finishedMs: null,\n            completedMs: null,\n            startedMs: null\n          });\n        }\n      }\n    }\n    let latestCheckpoint = null;\n    const payloadStmt = hasPayload && checkpointRows.length ? db.prepare("SELECT step_payload FROM steps WHERE idx = ?") : null;\n    for (const row of checkpointRows) {\n      let stepPayload = null;\n      if (payloadStmt) {\n        try {\n          stepPayload = payloadStmt.get(row.idx)?.step_payload ?? null;\n        } catch {\n        }\n      }\n      const { isCompaction, summaryTokens } = classifyCheckpoint(stepPayload, {\n        status: row.status,\n        hasStatus,\n        hasPayload\n      });\n      if (isCompaction) {\n        checkpointSteps.push(row.idx);\n        if (!hasStatus || row.status === 3) {\n          latestCheckpoint = { stepIndex: row.idx, summaryTokens };\n        }\n      }\n      const f = row.metaFields;\n      if (f && !coveredSteps.has(row.idx)) {\n        const usage9 = f.has(9) ? nested(f, 9) : null;\n        const hasUsage9 = Boolean(\n          usage9 && usage9.size && (first(usage9, 2, 0) > 0 || first(usage9, 3, 0) > 0 || first(usage9, 5, 0) > 0)\n        );\n        const usage = hasUsage9 ? usage9 : nested(nested(f, 28), 2);\n        if (usage && usage.size) {\n          const modelEnum = first(usage, 1, 0) || null;\n          const inputTokens = first(usage, 2, 0);\n          const outputTokens = first(usage, 3, 0);\n          const cacheReadTokens = first(usage, 5, 0);\n          const thinkingTokens = first(usage, 9, 0);\n          const responseTokens = first(usage, 10, 0);\n          const requestId = string(usage, 7) || string(usage, 11) || string(f, 35) || "";\n          if ((inputTokens > 0 || outputTokens > 0 || cacheReadTokens > 0) && (!requestId || !coveredRequestIds.has(requestId))) {\n            const endMs = row.completedMs ?? row.finishedMs;\n            const startAnchorMs = Number.isFinite(row.createdMs) ? row.createdMs : row.startedMs;\n            const durationMs = Number.isFinite(startAnchorMs) && Number.isFinite(endMs) && endMs >= startAnchorMs ? endMs - startAnchorMs : null;\n            const modelName = resolvePrecedingModel(row.idx, modelEnum);\n            if (requestId) coveredRequestIds.add(requestId);\n            checkpointRequests.push({\n              stepIndex: row.idx,\n              modelEnum,\n              modelName,\n              requestId,\n              timestampMs: Number.isFinite(startAnchorMs) ? startAnchorMs : Number.isFinite(endMs) ? endMs : null,\n              durationMs,\n              inputTokens,\n              cacheReadTokens,\n              outputTokens,\n              thinkingTokens,\n              responseTokens,\n              isCompaction\n            });\n          }\n        }\n      }\n    }\n    let workspace = null;\n    try {\n      const metaRow = db.prepare("SELECT data FROM trajectory_metadata_blob WHERE id = \'main\'").get();\n      if (metaRow?.data) workspace = decodeWorkspaceMetadata(metaRow.data);\n    } catch {\n    }\n    const value = { generations, times, checkpointSteps, latestCheckpoint, checkpointRequests, workspace };\n    cache.set(dbPath, { stamp, value });\n    if (cache.size > 64) cache.delete(cache.keys().next().value);\n    return value;\n  } catch {\n    return null;\n  } finally {\n    try {\n      db?.close();\n    } catch {\n    }\n  }\n}\n\n// lib/dashboard.mjs\nvar DAY_DURATION_MS = 864e5;\nvar RANGE_PRESETS = Object.freeze(["7d", "today", "24h", "yesterday", "week", "month", "30d", "all", "custom"]);\nfunction modelIdentity(label = "") {\n  const raw = String(label || "").trim();\n  const effort = raw.match(/\\((low|medium|high|xhigh|extra\\s+high|max|minimal|thinking)\\)|[-_\\s](low|medium|high|xhigh|extra\\s+high|max|minimal)$/i);\n  const depth = (effort?.[1] || effort?.[2] || "").toLowerCase().replace(/^extra\\s+high$/, "xhigh");\n  const orch = raw.match(/^orchestrator(?:\\s*\\(([^)]+)\\)|\\s+(.+))?$/i);\n  if (orch) {\n    const tail = (orch[1] || orch[2] || "").replace(/\\([^)]*\\)/g, "").replace(/\\s+(low|medium|high|xhigh|extra\\s+high|max|minimal|thinking)$/i, "").trim().toLowerCase();\n    if (/claude/i.test(tail)) {\n      const norm = tail.replace(/\\s+/g, "-").replace(/(claude-(?:opus|sonnet|haiku)-\\d+)\\.(\\d+)/, "$1-$2");\n      return { id: `orchestrator-${norm}`, effort: depth };\n    }\n    const g4 = tail.match(/(?:gemini[\\s-]*4[\\s-]*)?(neon|carbon|argon|hydrogen|helium)$/);\n    const variant = g4 ? g4[1] : tail.replace(/\\s+/g, "-");\n    const id2 = !variant || variant === "carbon" ? "gemini-pro-orchestrator" : `gemini-pro-orchestrator-${variant}`;\n    return { id: id2, effort: depth };\n  }\n  let id = raw.toLowerCase().replace(/\\([^)]*\\)/g, "").trim().replace(/\\s+/g, "-").replace(/-(low|medium|high|xhigh|extra-high|max|minimal)$/, "");\n  id = id.replace(/(claude-(?:opus|sonnet|haiku)-\\d+)\\.(\\d+)/, "$1-$2");\n  id = id.replace(/^gemini-4-(?=[a-z])/, "gemini-");\n  return { id, effort: depth };\n}\nfunction formatYmd(ms) {\n  const d = new Date(ms);\n  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;\n}\nfunction dateRange(preset = "7d", now = Date.now(), custom = {}) {\n  const end = new Date(now);\n  const start = new Date(now);\n  start.setHours(0, 0, 0, 0);\n  let resolvedPreset = RANGE_PRESETS.includes(preset) ? preset : "7d";\n  let startMs;\n  let endMs = now;\n  if (resolvedPreset === "today") {\n    startMs = +start;\n  } else if (resolvedPreset === "24h") {\n    startMs = now - DAY_DURATION_MS;\n  } else if (resolvedPreset === "yesterday") {\n    endMs = +start;\n    start.setDate(start.getDate() - 1);\n    startMs = +start;\n  } else if (resolvedPreset === "week") {\n    start.setDate(start.getDate() - (start.getDay() + 6) % 7);\n    startMs = +start;\n  } else if (resolvedPreset === "month") {\n    start.setDate(1);\n    startMs = +start;\n  } else if (resolvedPreset === "30d") {\n    start.setDate(start.getDate() - 29);\n    startMs = +start;\n  } else if (resolvedPreset === "custom") {\n    const a = Date.parse(`${custom?.start || ""}T00:00:00`);\n    const bDate = /* @__PURE__ */ new Date(`${custom?.end || ""}T00:00:00`);\n    if (!Number.isFinite(a) || !Number.isFinite(+bDate)) {\n      resolvedPreset = "7d";\n      startMs = now - 7 * DAY_DURATION_MS;\n    } else {\n      bDate.setDate(bDate.getDate() + 1);\n      if (a < +bDate) {\n        startMs = a;\n        endMs = +bDate;\n      } else {\n        const until = new Date(a);\n        until.setDate(until.getDate() + 1);\n        startMs = +/* @__PURE__ */ new Date(`${custom.end}T00:00:00`);\n        endMs = +until;\n      }\n    }\n  } else if (resolvedPreset === "all") {\n    startMs = Number.isFinite(custom?.oldestTimestamp) ? custom.oldestTimestamp : 0;\n  } else {\n    startMs = now - 7 * DAY_DURATION_MS;\n  }\n  return {\n    preset: resolvedPreset,\n    start: startMs,\n    end: endMs,\n    startDate: formatYmd(startMs),\n    endDate: formatYmd(resolvedPreset === "custom" || resolvedPreset === "yesterday" ? Math.max(startMs, endMs - 1) : endMs),\n    oldestTimestamp: Number.isFinite(custom?.oldestTimestamp) ? custom.oldestTimestamp : null\n  };\n}\nfunction isBufferedTailFlush(outputTokens, streamingMs, durationMs) {\n  return Boolean(\n    durationMs > 0 && streamingMs != null && streamingMs < 1500 && streamingMs / durationMs < 0.06 && outputTokens >= 500\n  );\n}\nfunction resolveRequestSpeed({ outputTokens, ttftMs, streamingMs, durationMs } = {}) {\n  const outTok = Number.isFinite(outputTokens) ? outputTokens : 0;\n  const resolvedDurationMs = durationMs != null ? durationMs : ttftMs != null && streamingMs != null ? ttftMs + streamingMs : null;\n  const bufferedTail = isBufferedTailFlush(outTok, streamingMs, resolvedDurationMs);\n  const isStreamed = Boolean(\n    streamingMs != null && streamingMs >= 500 && outTok >= 20 && !bufferedTail\n  );\n  const tpsDurationMs = isStreamed ? streamingMs : resolvedDurationMs;\n  const tps = tpsDurationMs != null && tpsDurationMs > 0 ? Number((outTok * 1e3 / tpsDurationMs).toFixed(1)) : null;\n  const wholeTps = resolvedDurationMs != null && resolvedDurationMs > 0 ? Number((outTok * 1e3 / resolvedDurationMs).toFixed(1)) : null;\n  const tpsMode = tps == null ? null : isStreamed ? "stream" : "whole";\n  return { durationMs: resolvedDurationMs, tpsDurationMs, tps, wholeTps, tpsMode, isStreamed };\n}\nfunction isAuxiliaryRequest(r) {\n  return Boolean(r && (r.kind === "compaction" || r.role === "compaction" || r.kind === "checkpoint" || r.role === "checkpoint"));\n}\nfunction robustPeakTps(rows, { minStreamMs = 3e3, minOutputTokens = 100, iqrFactor = 1.5, minSamplesForFence = 5 } = {}) {\n  if (!Array.isArray(rows) || !rows.length) return null;\n  const valid = [];\n  for (const r of rows) {\n    if (!r || isAuxiliaryRequest(r)) continue;\n    const outTok = Number(r.outputTokens);\n    if (!(outTok > 0)) continue;\n    const fullDur = Number.isFinite(r.durationMs) && r.durationMs > 0 ? r.durationMs : r.ttftMs != null && r.streamingMs != null && r.ttftMs + r.streamingMs > 0 ? r.ttftMs + r.streamingMs : null;\n    const bufferedTail = (r.tpsMode === "stream" || r.tpsMode == null && r.tpsDurationMs != null && r.streamingMs != null && r.tpsDurationMs === r.streamingMs) && isBufferedTailFlush(outTok, r.streamingMs, fullDur);\n    const tpsMode = bufferedTail ? "whole" : r.tpsMode;\n    const speedDur = bufferedTail ? fullDur : r.tpsDurationMs > 0 ? r.tpsDurationMs : fullDur;\n    if (!(speedDur > 0)) continue;\n    const wholeTps = Number.isFinite(r.wholeTps) && r.wholeTps > 0 ? r.wholeTps : fullDur > 0 ? Number((outTok * 1e3 / fullDur).toFixed(1)) : null;\n    const tps = bufferedTail ? wholeTps : Number.isFinite(r.tps) ? r.tps : outTok * 1e3 / speedDur;\n    if (!(tps > 0) || !Number.isFinite(tps)) continue;\n    valid.push({ outputTokens: outTok, streamingMs: r.streamingMs, tpsMode, tps, wholeTps });\n  }\n  if (!valid.length) return null;\n  const sustained = valid.filter(\n    (r) => r.streamingMs != null && r.streamingMs >= minStreamMs && r.outputTokens >= minOutputTokens && r.tpsMode !== "whole"\n  );\n  const pool = sustained.length ? sustained : valid;\n  const maxOf = (list) => {\n    let peak = -Infinity;\n    for (const item of list) if (item.tps > peak) peak = item.tps;\n    return Number.isFinite(peak) ? peak : null;\n  };\n  if (pool.length < minSamplesForFence) return maxOf(pool);\n  const sorted = pool.map((r) => r.tps).sort((a, b) => a - b);\n  const quantile = (p) => {\n    const pos = (sorted.length - 1) * p;\n    const lo = Math.floor(pos);\n    const hi = Math.ceil(pos);\n    return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);\n  };\n  const q1 = quantile(0.25);\n  const q3 = quantile(0.75);\n  const fence = Math.max(q3 + iqrFactor * (q3 - q1), q3 * 1.25);\n  const accepted = pool.filter((r) => r.tps <= fence || r.wholeTps != null && r.wholeTps >= r.tps * 0.5);\n  return accepted.length ? maxOf(accepted) : sorted.at(-1);\n}\nfunction summarizeRequests(requests, range, catalog = []) {\n  const selected = requests.filter(\n    (r) => Number.isFinite(r.timestampMs) && r.timestampMs >= range.start && r.timestampMs < range.end\n  );\n  const models = /* @__PURE__ */ new Map();\n  const modelRows = /* @__PURE__ */ new Map();\n  const emptyModel = (id) => ({\n    id,\n    requests: 0,\n    success: 0,\n    errors: 0,\n    tokens: 0,\n    inputTokens: 0,\n    cacheReadTokens: 0,\n    outputTokens: 0,\n    cost: 0,\n    priced: 0,\n    output: 0,\n    duration: 0,\n    peakTps: null\n  });\n  for (const model of catalog) {\n    const { id } = modelIdentity(model.modelId || model.label);\n    if (!models.has(id)) models.set(id, emptyModel(id));\n  }\n  let tokens = 0, inputTokens = 0, cacheReadTokens = 0, outputTokens = 0;\n  let cost = 0, priced = 0, success = 0, errors = 0;\n  const points = Array.from({ length: 32 }, () => ({ tokens: 0, requests: 0, cost: 0 }));\n  const width = Math.max(1, range.end - range.start);\n  for (const r of selected) {\n    const { id } = modelIdentity(r.model);\n    if (!models.has(id)) models.set(id, emptyModel(id));\n    const m = models.get(id);\n    const inTok = r.inputTokens || 0;\n    const cacheTok = r.cacheReadTokens || 0;\n    const outTok = r.outputTokens || 0;\n    const count = inTok + cacheTok + outTok;\n    m.requests++;\n    m.tokens += count;\n    m.inputTokens += inTok;\n    m.cacheReadTokens += cacheTok;\n    m.outputTokens += outTok;\n    tokens += count;\n    inputTokens += inTok;\n    cacheReadTokens += cacheTok;\n    outputTokens += outTok;\n    if (r.status === "success") {\n      success++;\n      m.success++;\n    }\n    if (r.status === "error") {\n      errors++;\n      m.errors++;\n    }\n    if (r.costUsd != null) {\n      cost += r.costUsd;\n      priced++;\n      m.cost += r.costUsd;\n      m.priced++;\n    }\n    if (!isAuxiliaryRequest(r)) {\n      const fullDur = r.durationMs > 0 ? r.durationMs : r.ttftMs != null && r.streamingMs != null && r.ttftMs + r.streamingMs > 0 ? r.ttftMs + r.streamingMs : null;\n      const bufferedTail = (r.tpsMode === "stream" || r.tpsMode == null && r.tpsDurationMs != null && r.streamingMs != null && r.tpsDurationMs === r.streamingMs) && isBufferedTailFlush(outTok, r.streamingMs, fullDur);\n      const speedDur = bufferedTail ? fullDur : r.tpsDurationMs > 0 ? r.tpsDurationMs : fullDur;\n      if (speedDur > 0 && outTok > 0) {\n        m.output += outTok;\n        m.duration += speedDur;\n      }\n      if (!modelRows.has(id)) modelRows.set(id, []);\n      modelRows.get(id).push(r);\n    }\n    const idx = Math.min(31, Math.max(0, Math.floor((r.timestampMs - range.start) / width * 32)));\n    points[idx].tokens += count;\n    points[idx].requests++;\n    points[idx].cost += r.costUsd || 0;\n  }\n  const totalIn = inputTokens + cacheReadTokens;\n  const cacheHitPercent = totalIn > 0 ? Number((cacheReadTokens / totalIn * 100).toFixed(1)) : null;\n  return {\n    requests: selected,\n    tokens,\n    inputTokens,\n    cacheReadTokens,\n    outputTokens,\n    cacheHitPercent,\n    cost: priced ? cost : selected.length ? null : 0,\n    priced,\n    success,\n    errors,\n    points,\n    models: [...models.values()].map((m) => {\n      const mIn = m.inputTokens + m.cacheReadTokens;\n      const rows = modelRows.get(m.id);\n      return {\n        ...m,\n        peakTps: rows ? robustPeakTps(rows) : null,\n        cacheHitPercent: mIn > 0 ? Number((m.cacheReadTokens / mIn * 100).toFixed(1)) : null,\n        cost: m.priced ? m.cost : null,\n        avgTps: m.duration ? Number((m.output * 1e3 / m.duration).toFixed(1)) : null\n      };\n    }).sort((a, b) => b.tokens - a.tokens || a.id.localeCompare(b.id))\n  };\n}\nfunction distributionModels(models, limit = 5) {\n  const active = models.filter((model) => model.tokens > 0 || Number.isFinite(model.cost) && model.cost > 0);\n  const entries = active.slice(0, limit).map((model) => ({\n    id: model.id,\n    tokens: model.tokens,\n    cost: Number.isFinite(model.cost) ? model.cost : null\n  }));\n  const rest = active.slice(limit);\n  const priced = rest.filter((model) => Number.isFinite(model.cost));\n  if (rest.length) {\n    entries.push({\n      id: "__other__",\n      tokens: rest.reduce((sum, model) => sum + model.tokens, 0),\n      cost: priced.length ? priced.reduce((sum, model) => sum + model.cost, 0) : null\n    });\n  }\n  return entries;\n}\nfunction projectIdentity(request) {\n  const trimmedPath = String(request?.projectPath || "").trim().replace(/\\\\/g, "/");\n  const rawPath = trimmedPath.length > 1 ? trimmedPath.replace(/\\/+$/, "") : trimmedPath;\n  const rawName = String(request?.projectName || "").trim();\n  if (!rawPath && !rawName) {\n    return { id: "__unassigned__", name: "", path: "", unassigned: true };\n  }\n  const name = rawName || rawPath.split("/").filter(Boolean).pop() || rawPath;\n  const id = rawPath ? /^[a-zA-Z]:(?:\\/|$)/.test(rawPath) ? rawPath.toLowerCase() : rawPath : name;\n  return { id, name, path: rawPath, unassigned: false };\n}\nfunction summarizeProjects(requests = []) {\n  const byProject = /* @__PURE__ */ new Map();\n  for (const r of Array.isArray(requests) ? requests : []) {\n    if (!r) continue;\n    const ident = projectIdentity(r);\n    let entry = byProject.get(ident.id);\n    if (!entry) {\n      entry = {\n        id: ident.id,\n        name: ident.name,\n        displayName: ident.name,\n        path: ident.path,\n        unassigned: ident.unassigned,\n        requests: 0,\n        conversations: 0,\n        _convIds: /* @__PURE__ */ new Set(),\n        _activeDays: /* @__PURE__ */ new Set(),\n        tokens: 0,\n        inputTokens: 0,\n        cacheReadTokens: 0,\n        outputTokens: 0,\n        cost: 0,\n        priced: 0,\n        lastActiveMs: null\n      };\n      byProject.set(ident.id, entry);\n    }\n    const inTok = r.inputTokens || 0;\n    const cacheTok = r.cacheReadTokens || 0;\n    const outTok = r.outputTokens || 0;\n    entry.requests += 1;\n    entry.inputTokens += inTok;\n    entry.cacheReadTokens += cacheTok;\n    entry.outputTokens += outTok;\n    entry.tokens += inTok + cacheTok + outTok;\n    if (Number.isFinite(r.costUsd)) {\n      entry.cost += r.costUsd;\n      entry.priced += 1;\n    }\n    const convId = String(r.conversationId || "").trim();\n    if (convId) entry._convIds.add(convId);\n    if (Number.isFinite(r.timestampMs)) {\n      if (entry.lastActiveMs == null || r.timestampMs > entry.lastActiveMs) entry.lastActiveMs = r.timestampMs;\n      entry._activeDays.add(formatYmd(r.timestampMs));\n    }\n  }\n  const list = [...byProject.values()];\n  const nameCounts = /* @__PURE__ */ new Map();\n  for (const entry of list) {\n    if (entry.unassigned || !entry.name) continue;\n    nameCounts.set(entry.name, (nameCounts.get(entry.name) || 0) + 1);\n  }\n  return list.map((entry) => {\n    const totalIn = entry.inputTokens + entry.cacheReadTokens;\n    let displayName = entry.name;\n    if (!entry.unassigned && (nameCounts.get(entry.name) || 0) > 1 && entry.path) {\n      const segs = entry.path.split("/").filter(Boolean);\n      if (segs.length >= 2) displayName = `${segs[segs.length - 2]}/${entry.name}`;\n    }\n    return {\n      id: entry.id,\n      name: entry.name,\n      displayName,\n      path: entry.path,\n      unassigned: entry.unassigned,\n      requests: entry.requests,\n      conversations: entry._convIds.size,\n      activeDays: entry._activeDays.size,\n      tokens: entry.tokens,\n      inputTokens: entry.inputTokens,\n      cacheReadTokens: entry.cacheReadTokens,\n      outputTokens: entry.outputTokens,\n      cost: entry.priced ? entry.cost : null,\n      priced: entry.priced,\n      cacheHitPercent: totalIn > 0 ? Number((entry.cacheReadTokens / totalIn * 100).toFixed(1)) : null,\n      lastActiveMs: entry.lastActiveMs\n    };\n  }).sort((a, b) => b.tokens - a.tokens || b.requests - a.requests || (b.cost || 0) - (a.cost || 0) || a.displayName.localeCompare(b.displayName));\n}\n\n// lib/analytics.mjs\nvar DASHBOARD_CACHE_TTL_MS = 0;\nvar DB_FILE_NAME_RE = /^[\\w-]+\\.db$/;\nvar DB_CACHE_VERSION = 3;\nvar DB_CACHE_FLUSH_INTERVAL_MS = 3e5;\nvar ARCHIVE_MEM_TTL_MS = 3e5;\nvar ARCHIVE_RETENTION_MS = 90 * 864e5;\nvar ARCHIVE_MAX_REQUESTS = 2e4;\nfunction getDefaultAppDataDir() {\n  return process.env.ANTIGRAVITY_APP_DATA_DIR || join2(homedir(), ".gemini", "antigravity");\n}\nfunction requestEvents(database, conversationId) {\n  const projectName = database?.workspace?.name || "";\n  const projectPath = database?.workspace?.path || "";\n  const generations = (database?.generations || []).filter((g) => g.modelName || g.error || g.outputTokens);\n  const knownExecutionEnum = generations.find((g) => g.executionModelEnum)?.executionModelEnum || null;\n  const genEvents = generations.map((g) => {\n    const times = g.stepIndices.map((index) => database.times.get(index)).filter(Boolean);\n    const created = times.map((t) => t.createdMs).filter(Number.isFinite);\n    const timestampMs = created.length ? Math.min(...created) : null;\n    const role = g.role || (knownExecutionEnum && g.modelEnum ? g.modelEnum === knownExecutionEnum ? "execution" : "planner" : "");\n    const { durationMs, tpsDurationMs, tps, wholeTps, tpsMode } = resolveRequestSpeed({\n      outputTokens: g.outputTokens,\n      ttftMs: g.ttftMs,\n      streamingMs: g.streamingMs\n    });\n    const stepIndex = g.stepIndices.reduce((firstIdx, idx) => Number.isInteger(idx) && (firstIdx == null || idx < firstIdx) ? idx : firstIdx, null);\n    return {\n      stepIndex,\n      id: g.requestId || `${g.executionId}:${g.index}:${timestampMs}:${g.modelName}`,\n      conversationId,\n      projectName,\n      projectPath,\n      timestampMs,\n      model: g.modelName,\n      role,\n      inputTokens: g.inputTokens,\n      cacheReadTokens: g.cacheReadTokens,\n      outputTokens: g.outputTokens,\n      cacheHitPercent: g.inputTokens + g.cacheReadTokens > 0 ? Number((g.cacheReadTokens / (g.inputTokens + g.cacheReadTokens) * 100).toFixed(1)) : null,\n      thinkingTokens: g.thinkingTokens,\n      responseTokens: g.responseTokens,\n      ttftMs: g.ttftMs,\n      streamingMs: g.streamingMs,\n      durationMs,\n      tpsDurationMs,\n      tps,\n      wholeTps,\n      tpsMode,\n      error: g.error || "",\n      status: g.error ? "error" : g.outputTokens > 0 ? "success" : "recorded",\n      retries: g.retries,\n      retryErrors: g.retryErrors || []\n    };\n  });\n  const checkpointEvents = (database?.checkpointRequests || []).map((cp) => {\n    const isCompaction = cp.isCompaction !== false;\n    const { durationMs, tpsDurationMs, tps, wholeTps, tpsMode } = resolveRequestSpeed({\n      outputTokens: cp.outputTokens,\n      ttftMs: null,\n      streamingMs: null,\n      durationMs: cp.durationMs\n    });\n    const inputTokens = cp.inputTokens || 0;\n    const cacheReadTokens = cp.cacheReadTokens || 0;\n    const outputTokens = cp.outputTokens || 0;\n    const totalIn = inputTokens + cacheReadTokens;\n    return {\n      stepIndex: cp.stepIndex,\n      id: cp.requestId || `checkpoint:${conversationId}:${cp.stepIndex}:${cp.timestampMs || 0}`,\n      conversationId,\n      projectName,\n      projectPath,\n      timestampMs: cp.timestampMs ?? null,\n      model: cp.modelName,\n      role: isCompaction ? "compaction" : "checkpoint",\n      kind: isCompaction ? "compaction" : "checkpoint",\n      inputTokens,\n      cacheReadTokens,\n      outputTokens,\n      cacheHitPercent: totalIn > 0 ? Number((cacheReadTokens / totalIn * 100).toFixed(1)) : null,\n      thinkingTokens: cp.thinkingTokens || 0,\n      responseTokens: cp.responseTokens || 0,\n      ttftMs: null,\n      streamingMs: null,\n      durationMs,\n      tpsDurationMs,\n      tps,\n      wholeTps,\n      tpsMode,\n      error: "",\n      status: outputTokens > 0 ? "success" : "recorded",\n      retries: 0,\n      retryErrors: []\n    };\n  });\n  if (!checkpointEvents.length) return genEvents;\n  return genEvents.concat(checkpointEvents).sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0) || (a.stepIndex ?? 0) - (b.stepIndex ?? 0));\n}\nvar cache2 = null;\nvar fileEventsCache = /* @__PURE__ */ new Map();\nvar fileCacheKey = "";\nvar loadedDiskDirs = /* @__PURE__ */ new Set();\nvar diskDirtyDirs = /* @__PURE__ */ new Set();\nvar diskFlushAt = /* @__PURE__ */ new Map();\nvar archiveMemCache = /* @__PURE__ */ new Map();\nfunction fileStamp(filePath) {\n  try {\n    const s = statSync2(filePath);\n    return `${s.mtimeMs}:${s.size}`;\n  } catch {\n    return "";\n  }\n}\nfunction dbStamp(dbPath) {\n  return [dbPath, `${dbPath}-wal`].map(fileStamp).join("|");\n}\nfunction normalizeArchivedEvent(record) {\n  if (!record) return record;\n  const isStreamTimed = record.tpsMode === "stream" || record.tpsMode == null && record.tpsDurationMs != null && record.streamingMs != null && record.tpsDurationMs === record.streamingMs;\n  if (!isStreamTimed) return record;\n  const durationMs = record.durationMs != null ? record.durationMs : record.ttftMs != null && record.streamingMs != null ? record.ttftMs + record.streamingMs : null;\n  if (!isBufferedTailFlush(record.outputTokens, record.streamingMs, durationMs)) return record;\n  const speed = resolveRequestSpeed({\n    outputTokens: record.outputTokens,\n    ttftMs: record.ttftMs,\n    streamingMs: record.streamingMs,\n    durationMs\n  });\n  return {\n    ...record,\n    durationMs: speed.durationMs,\n    tpsDurationMs: speed.tpsDurationMs,\n    tps: speed.tps,\n    wholeTps: record.wholeTps ?? speed.wholeTps,\n    tpsMode: speed.tpsMode\n  };\n}\nfunction loadDbEventsCache(cacheDir, convDir) {\n  if (!cacheDir || loadedDiskDirs.has(cacheDir)) return;\n  loadedDiskDirs.add(cacheDir);\n  const cachePath = join2(cacheDir, "db-events-cache.json");\n  try {\n    const parsed = JSON.parse(readFileSync(cachePath, "utf8"));\n    if (parsed?.version !== DB_CACHE_VERSION || !parsed.files || typeof parsed.files !== "object") return;\n    for (const [name, entry] of Object.entries(parsed.files)) {\n      if (!DB_FILE_NAME_RE.test(name)) continue;\n      if (typeof entry?.stamp !== "string" || !Array.isArray(entry?.events)) continue;\n      let valid = true;\n      const events = [];\n      for (const r of entry.events) {\n        if (!r || typeof r !== "object" || typeof r.id !== "string" || typeof r.conversationId !== "string" || !Array.isArray(r.retryErrors)) {\n          valid = false;\n          break;\n        }\n        events.push(normalizeArchivedEvent(r));\n      }\n      if (!valid) continue;\n      fileEventsCache.set(join2(convDir, name), { stamp: entry.stamp, events });\n    }\n  } catch {\n  }\n}\nfunction saveDbEventsCache(cacheDir, convDir, activeFileNames) {\n  if (!cacheDir) return;\n  const cachePath = join2(cacheDir, "db-events-cache.json");\n  const files = {};\n  for (const name of activeFileNames) {\n    const entry = fileEventsCache.get(join2(convDir, name));\n    if (entry) files[name] = entry;\n  }\n  try {\n    atomicWriteFile(cachePath, JSON.stringify({ version: DB_CACHE_VERSION, files }), {\n      encoding: "utf8",\n      mode: 384,\n      dirMode: 448\n    });\n    diskDirtyDirs.delete(cacheDir);\n    diskFlushAt.set(cacheDir, Date.now());\n  } catch {\n  }\n}\nfunction mergeUsageArchive(cacheDir, parsedIds, liveEvents, now) {\n  if (!cacheDir) return [];\n  const path = join2(cacheDir, "usage-history-cache.json");\n  let previous = "", archived = [];\n  try {\n    previous = readFileSync(path, "utf8");\n    const records2 = JSON.parse(previous);\n    if (Array.isArray(records2)) {\n      archived = records2.filter((r) => r && typeof r.id === "string" && typeof r.conversationId === "string" && Array.isArray(r.retryErrors)).map(normalizeArchivedEvent);\n    }\n  } catch {\n  }\n  const cutoff = now - ARCHIVE_RETENTION_MS;\n  const retained = archived.filter((r) => r.timestampMs >= cutoff && !parsedIds.has(r.conversationId));\n  const records = liveEvents.filter((r) => r.timestampMs >= cutoff).concat(retained).sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0)).slice(0, ARCHIVE_MAX_REQUESTS);\n  const serialized = JSON.stringify(records);\n  if ((previous || records.length) && previous !== serialized) {\n    try {\n      atomicWriteFile(path, serialized, {\n        encoding: "utf8",\n        mode: 384,\n        dirMode: 448\n      });\n    } catch {\n    }\n  }\n  return records.filter((r) => !parsedIds.has(r.conversationId));\n}\nfunction usageDashboard(appDataDir = getDefaultAppDataDir(), options = {}) {\n  const resolvedAppDir = resolve(appDataDir || getDefaultAppDataDir());\n  const cacheDir = options?.cacheDir ? resolve(options.cacheDir) : join2(resolvedAppDir, "plugin_data", "agy-usage-stats");\n  const force = options?.force === true;\n  const ttlMs = Number.isFinite(options?.maxAgeMs) && options.maxAgeMs >= 0 ? options.maxAgeMs : DASHBOARD_CACHE_TTL_MS;\n  const cacheKey = `${resolvedAppDir}\\0${cacheDir}`;\n  if (!force && ttlMs > 0 && cache2?.key === cacheKey && Date.now() - cache2.at < ttlMs) {\n    return cache2.value;\n  }\n  if (fileCacheKey !== cacheKey) {\n    fileEventsCache.clear();\n    loadedDiskDirs.clear();\n    diskDirtyDirs.clear();\n    diskFlushAt.clear();\n    archiveMemCache.clear();\n    fileCacheKey = cacheKey;\n  }\n  const convDir = join2(resolvedAppDir, "conversations");\n  loadDbEventsCache(cacheDir, convDir);\n  let files = [];\n  try {\n    files = readdirSync(convDir).filter((name) => DB_FILE_NAME_RE.test(name));\n  } catch {\n  }\n  const dirActiveFiles = /* @__PURE__ */ new Set();\n  let dirChanged = false;\n  let dirParsedCount = 0;\n  for (const file of files) {\n    const databasePath = join2(convDir, file);\n    dirActiveFiles.add(databasePath);\n    const id = file.slice(0, -3);\n    const stamp = dbStamp(databasePath);\n    let cached = fileEventsCache.get(databasePath);\n    if (force || !cached || cached.stamp !== stamp) {\n      const db = readDatabase(resolvedAppDir, id, { force });\n      if (!db) continue;\n      cached = { stamp, events: requestEvents(db, id) };\n      fileEventsCache.set(databasePath, cached);\n      dirChanged = true;\n      dirParsedCount++;\n    }\n  }\n  const dirPrefix = convDir.endsWith(sep) ? convDir : convDir + sep;\n  for (const cachedPath of fileEventsCache.keys()) {\n    if (cachedPath.startsWith(dirPrefix) && !dirActiveFiles.has(cachedPath)) {\n      fileEventsCache.delete(cachedPath);\n      dirChanged = true;\n    }\n  }\n  if (dirChanged) diskDirtyDirs.add(cacheDir);\n  const nowMs = Date.now();\n  const archivePath = join2(cacheDir, "usage-history-cache.json");\n  const archiveStamp = fileStamp(archivePath);\n  const memArchive = archiveMemCache.get(cacheDir);\n  const archiveFresh = !force && !dirChanged && memArchive && memArchive.stamp === archiveStamp && nowMs - memArchive.at < ARCHIVE_MEM_TTL_MS;\n  const dbCachePath = join2(cacheDir, "db-events-cache.json");\n  if (diskDirtyDirs.has(cacheDir) && (files.length > 0 || existsSync2(dbCachePath)) && (dirChanged && force || dirParsedCount >= 10 || files.length === 0 || nowMs - (diskFlushAt.get(cacheDir) || 0) >= DB_CACHE_FLUSH_INTERVAL_MS)) {\n    saveDbEventsCache(cacheDir, convDir, files);\n  }\n  if (archiveFresh && cache2?.key === cacheKey && cache2.value) {\n    const value2 = { ...cache2.value, updatedAtMs: nowMs };\n    cache2 = { key: cacheKey, at: nowMs, value: value2 };\n    return value2;\n  }\n  const parsedIds = /* @__PURE__ */ new Set();\n  const liveEvents = [];\n  const unique = /* @__PURE__ */ new Map();\n  for (const file of files) {\n    const databasePath = join2(convDir, file);\n    const cached = fileEventsCache.get(databasePath);\n    if (!cached) continue;\n    const id = file.slice(0, -3);\n    parsedIds.add(id);\n    for (const event of cached.events) {\n      liveEvents.push(event);\n      if (!unique.has(event.id)) unique.set(event.id, event);\n    }\n  }\n  let archivedEvents;\n  if (archiveFresh) {\n    archivedEvents = memArchive.events;\n  } else {\n    archivedEvents = mergeUsageArchive(cacheDir, parsedIds, liveEvents, nowMs);\n    archiveMemCache.set(cacheDir, { at: nowMs, stamp: fileStamp(archivePath), events: archivedEvents });\n  }\n  for (const event of archivedEvents) {\n    if (!parsedIds.has(event.conversationId) && !unique.has(event.id)) unique.set(event.id, event);\n  }\n  const requests = [...unique.values()].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));\n  const value = { requests, totalRequests: requests.length, updatedAtMs: Date.now() };\n  cache2 = { key: cacheKey, at: Date.now(), value };\n  return value;\n}\n\n// lib/pricing.mjs\nimport { existsSync as existsSync3, readFileSync as readFileSync2 } from "node:fs";\nimport { join as join3 } from "node:path";\nvar SOURCE = "https://aistudio.google.com/docs/pricing";\nvar PARTNER_SOURCE = "https://cloud.google.com/model-garden/partner-models/pricing";\nvar VERIFIED_AT = "2026-11-19";\nvar BASELINE = [\n  { model: "gemini-carbon", input: 2, cache: 0.1, output: 10, until: "2026-12-01", next: { input: 4, cache: 0.2, output: 20 } },\n  { model: "gemini-argon", input: 2, cache: 0.1, output: 10, until: "2026-12-01", next: { input: 4, cache: 0.2, output: 20 } },\n  { model: "gemini-neon", input: 3, cache: 0.15, output: 15 },\n  { model: "gemini-hydrogen", input: 1.5, cache: 0.075, output: 7.5 },\n  { model: "gemini-helium", input: 1.5, cache: 0.075, output: 7.5, verifiedAt: "2026-12-19" }\n].map((r) => ({ source: SOURCE, verifiedAt: VERIFIED_AT, ...r }));\nvar PARTNER_BASELINE = [\n  { model: "claude-opus-5-5", input: 4, output: 20, cache: 0.2, cacheWrite: 5, cacheWriteTtl: "5m" },\n  { model: "claude-sonnet-5-5", input: 2, output: 10, cache: 0.1, cacheWrite: 2.5, cacheWriteTtl: "5m" }\n].map((r) => ({ ...r, source: PARTNER_SOURCE, verifiedAt: VERIFIED_AT }));\nfunction modelKey(label) {\n  return String(label || "").toLowerCase().replace(/\\([^)]*\\)/g, "").trim().replace(/\\s+/g, "-").replace(/(claude-(?:opus|sonnet|haiku)-\\d+)\\.(\\d+)/, "$1-$2");\n}\nfunction pricingKey(request) {\n  const raw = String(request?.model || "").trim();\n  if (/orchestrator/i.test(raw)) {\n    if (request?.role === "execution" && /^orchestrator\\b/i.test(raw)) return "gemini-hydrogen";\n    const claude = raw.match(/claude[\\s-]*(opus|sonnet|haiku)[\\s-]*(\\d+)[.-](\\d+)/i);\n    if (claude) return `claude-${claude[1].toLowerCase()}-${claude[2]}-${claude[3]}`;\n    const gFlash = raw.match(/gemini[\\s-]*(\\d+(?:\\.\\d+)?)[\\s-]*flash/i);\n    if (gFlash) return `gemini-${gFlash[1]}-flash`;\n    if (/helium/i.test(raw)) return "gemini-helium";\n    if (/hydrogen/i.test(raw)) return "gemini-hydrogen";\n    if (/neon/i.test(raw)) return "gemini-neon";\n    if (/argon/i.test(raw)) return "gemini-argon";\n    if (/carbon/i.test(raw)) return "gemini-carbon";\n    if (request?.role === "execution") return "gemini-hydrogen";\n    return "gemini-carbon";\n  }\n  return modelKey(raw);\n}\nfunction canonicalRateModel(model) {\n  return String(model || "").replace(/^gemini-4-(?=[a-z])/, "gemini-");\n}\nfunction findRateByKey(key, rates) {\n  let rate = rates.find((candidate) => key === candidate.model);\n  if (!rate) {\n    for (const candidate of rates) {\n      if (key.startsWith(`${candidate.model}-`) && (!rate || candidate.model.length > rate.model.length)) {\n        rate = candidate;\n      }\n    }\n  }\n  return rate || null;\n}\nfunction resolveRate(rate, { pricingMode = "standard", date } = {}) {\n  if (!rate) return null;\n  const day = date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);\n  const hasScheduled = Boolean(rate.until && rate.next);\n  const standard = hasScheduled ? rate.next : rate;\n  const promoActive = Boolean(hasScheduled && day < rate.until);\n  const active = pricingMode === "standard" ? standard : hasScheduled && day >= rate.until ? rate.next : rate;\n  return { active, standard, promo: hasScheduled ? rate : null, hasScheduled, promoActive, until: rate.until || null };\n}\nfunction estimateCost(request, rates, options = {}) {\n  if (!request || !Array.isArray(rates) || !rates.length) return null;\n  const key = pricingKey(request);\n  let rate = findRateByKey(key, rates);\n  if (!rate) {\n    if (/^gemini-4-[a-z]/.test(key)) {\n      rate = findRateByKey(`gemini-${key.slice("gemini-4-".length)}`, rates);\n    } else if (/^gemini-(?!\\d)[a-z]/.test(key)) {\n      rate = findRateByKey(`gemini-4-${key.slice("gemini-".length)}`, rates);\n    }\n  }\n  if (!rate) return null;\n  const date = request.timestampMs ? new Date(request.timestampMs).toISOString().slice(0, 10) : options?.date;\n  const pricingMode = options?.pricingMode === "standard" ? "standard" : "promo";\n  const active = resolveRate(rate, { pricingMode, date })?.active;\n  if (!active) return null;\n  const finiteTokens = (value) => Number.isFinite(value) ? value : 0;\n  const cost = (finiteTokens(request.inputTokens) * active.input + finiteTokens(request.cacheReadTokens) * active.cache + finiteTokens(request.outputTokens) * active.output) / 1e6;\n  return Number.isFinite(cost) ? cost : null;\n}\nfunction stripStoragePrices(text) {\n  return String(text || "").replace(/\\$[\\d.]+\\s*\\/\\s*[\\d,]+\\s*tokens\\s+per\\s+hour\\s*\\(storage price\\)(?:\\s+(?:through|starting)\\s+[A-Z][a-z]+\\s+\\d{1,2},\\s+\\d{4}\\.?)?/gi, " ");\n}\nfunction cleanPricingCell(html) {\n  return String(html || "").replace(/<\\/?[a-z][^>]*>/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&").replace(/\\s+/g, " ").trim();\n}\nfunction parseDollars(text) {\n  return stripStoragePrices(text).match(/\\$([\\d.]+)/g)?.map((s) => Number(s.slice(1))) || [];\n}\nfunction parseOfficialPricing(markdown, date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) {\n  const rates = [];\n  for (const section of String(markdown || "").split(/^## /m).slice(1)) {\n    const idMatch = section.match(/id="(gemini-[^"]+)"/i) || section.match(/^[^\\n]*\\{#(gemini-[^}\\s]+)\\}/i);\n    const id = idMatch?.[1];\n    if (!id || /image|live|tts|embedding|robotics|transcribe|omni|nano-banana|decision/.test(id)) continue;\n    let inputChunk = "", outputChunk = "", cacheChunk = "", futureSource = "";\n    const legacyStandard = section.split(/tab title="Standard"/)[1]?.split(/\\{% \\/tab %\\}/)[0];\n    if (legacyStandard) {\n      const chunk = (label) => legacyStandard.split(new RegExp(`\\\\* ${label}[^\\\\n]*\\\\n`, "i"))[1]?.split(/\\n\\s*---/)[0] || "";\n      inputChunk = chunk("Input price");\n      outputChunk = chunk("Output price");\n      cacheChunk = chunk("Context caching price");\n      futureSource = inputChunk || legacyStandard;\n    } else {\n      const stdStart = section.search(/^Standard\\s*$/m);\n      if (stdStart < 0) continue;\n      const standardBlock = section.slice(stdStart).split(/^(?:Batch|Flex|Priority)\\s*$/m)[0];\n      const table = standardBlock.match(/<table[\\s\\S]*?<\\/table>/i)?.[0];\n      if (!table) continue;\n      const rows = [...table.matchAll(/<tr[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(\n        (m) => [...m[1].matchAll(/<t[hd][^>]*>([\\s\\S]*?)<\\/t[hd]>/gi)].map((c) => cleanPricingCell(c[1]))\n      );\n      const pick = (re) => rows.find((row) => row.length >= 2 && re.test(row[0]))?.at(-1) || "";\n      inputChunk = pick(/^Input price/i);\n      outputChunk = pick(/^Output price/i);\n      cacheChunk = pick(/^Context caching price/i);\n      futureSource = stripStoragePrices(inputChunk);\n    }\n    const input = parseDollars(inputChunk);\n    const output = parseDollars(outputChunk);\n    const cache3 = parseDollars(cacheChunk);\n    if (!input.length || !output.length || !cache3.length) continue;\n    const r = { model: id, input: input[0], output: output[0], cache: cache3[0], source: SOURCE, verifiedAt: date };\n    const future = futureSource.match(/starting ([A-Z][a-z]+ \\d{1,2}, \\d{4})/i);\n    if (future && input[1] != null && output[1] != null && cache3[1] != null) {\n      const parsedUntil = /* @__PURE__ */ new Date(`${future[1]} 00:00:00 UTC`);\n      if (Number.isFinite(parsedUntil.getTime())) {\n        r.until = parsedUntil.toISOString().slice(0, 10);\n        r.next = { input: input[1], output: output[1], cache: cache3[1] };\n      }\n    }\n    if ([input, output, cache3].some((values) => values.length > (r.until ? 2 : 1))) continue;\n    rates.push(r);\n  }\n  return rates;\n}\nfunction parsePartnerPricing(html, date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) {\n  if (typeof html !== "string" || !html) return [];\n  const matches = [];\n  const re = />\\s*(?:Claude\\s+)?(Opus|Sonnet|Haiku)\\s+(\\d+(?:\\.\\d+)?)\\s*</gi;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    matches.push({ family: m[1].toLowerCase(), version: m[2].replace(/\\./g, "-"), index: m.index });\n  }\n  const seen = /* @__PURE__ */ new Set();\n  const rates = [];\n  for (let i = 0; i < matches.length; i++) {\n    const cur = matches[i];\n    const id = `claude-${cur.family}-${cur.version}`;\n    if (seen.has(id)) continue;\n    const end = Math.min(i + 1 < matches.length ? matches[i + 1].index : html.length, cur.index + 6500);\n    const text = html.slice(cur.index, end).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ");\n    const input = Number(text.match(/\\bInput\\s*\\$([\\d.]+)/i)?.[1]);\n    const output = Number(text.match(/\\bOutput\\s*\\$([\\d.]+)/i)?.[1]);\n    const cache3 = Number(text.match(/\\bCache\\s+(?:Hit|Read)\\s*\\$([\\d.]+)/i)?.[1]);\n    const cacheWrite = Number(text.match(/\\b5m\\s+Cache\\s+Write\\s*\\$([\\d.]+)/i)?.[1]);\n    if ([input, output, cache3].every(Number.isFinite)) {\n      seen.add(id);\n      rates.push({\n        model: id,\n        input,\n        output,\n        cache: cache3,\n        ...Number.isFinite(cacheWrite) ? { cacheWrite, cacheWriteTtl: "5m" } : {},\n        source: PARTNER_SOURCE,\n        verifiedAt: date\n      });\n    }\n  }\n  return rates;\n}\nfunction createPricingStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {\n  const path = join3(directory, "pricing.json");\n  const defaults = [...BASELINE, ...PARTNER_BASELINE];\n  let inFlight = null;\n  const get = () => {\n    try {\n      const data = JSON.parse(readFileSync2(path, "utf8"));\n      if (Array.isArray(data.rates)) {\n        return {\n          ...data,\n          rates: [...data.rates, ...defaults.filter((r) => !data.rates.some((p) => canonicalRateModel(p.model) === canonicalRateModel(r.model)))]\n        };\n      }\n    } catch {\n    }\n    return { rates: defaults, checkedAt: VERIFIED_AT, source: SOURCE, status: "snapshot" };\n  };\n  const isFresh = (entry) => {\n    if (!entry || entry.status !== "live") return false;\n    const checkedMs = Date.parse(entry.checkedAt);\n    return Number.isFinite(checkedMs) && Date.now() - checkedMs < ttlMs;\n  };\n  const isStale = () => !isFresh(get());\n  const refresh = ({ force = false } = {}) => {\n    const cached = get();\n    if (!force && isFresh(cached)) return Promise.resolve(cached);\n    if (inFlight) return inFlight;\n    const run = (async () => {\n      const [mainRes, partnerRes] = await Promise.allSettled([\n        fetcher(SOURCE, { headers: { Accept: "text/markdown" }, signal: AbortSignal.timeout(1e4) }),\n        fetcher(PARTNER_SOURCE, { signal: AbortSignal.timeout(8e3) })\n      ]);\n      if (mainRes.status !== "fulfilled" || !mainRes.value.ok) {\n        throw new Error(`\\u4EF7\\u683C\\u67E5\\u8BE2\\u5931\\u8D25 (${mainRes.status === "fulfilled" ? mainRes.value.status : "network"})`);\n      }\n      const rates = parseOfficialPricing(await mainRes.value.text());\n      if (!rates.length) throw new Error("\\u5B98\\u65B9\\u4EF7\\u683C\\u9875\\u9762\\u683C\\u5F0F\\u5DF2\\u53D8\\u5316");\n      let partnerRates = [];\n      try {\n        if (partnerRes.status === "fulfilled" && partnerRes.value.ok) {\n          partnerRates = parsePartnerPricing(await partnerRes.value.text());\n        }\n      } catch {\n      }\n      const merged = [...rates, ...partnerRates.length ? partnerRates : get().rates.filter((r) => r.model.startsWith("claude-"))];\n      const data = {\n        rates: [...merged, ...defaults.filter((r) => !merged.some((p) => canonicalRateModel(p.model) === canonicalRateModel(r.model)))],\n        checkedAt: (/* @__PURE__ */ new Date()).toISOString(),\n        source: SOURCE,\n        status: "live"\n      };\n      try {\n        atomicWriteJson(path, data);\n      } catch {\n      }\n      return data;\n    })().finally(() => {\n      if (inFlight === run) inFlight = null;\n    });\n    inFlight = run;\n    return run;\n  };\n  const refreshSafe = (opts) => refresh(opts).catch(() => get());\n  return { get, isStale, refresh, refreshSafe };\n}\nvar DEFAULT_CNY_RATE = 6.7;\nvar FX_SOURCES = Object.freeze([\n  "https://open.er-api.com/v6/latest/USD",\n  "https://api.frankfurter.app/latest?from=USD&to=CNY"\n]);\nvar FX_TIMEOUT_MS = 5e3;\nvar isValidFxRate = (val) => typeof val === "number" && Number.isFinite(val) && val >= 3 && val <= 15;\nfunction parseExchangeRate(json) {\n  if (!json || typeof json !== "object" || Array.isArray(json)) return null;\n  if (json.result != null && json.result !== "success") return null;\n  const val = json.rates?.CNY;\n  return isValidFxRate(val) ? val : null;\n}\nfunction createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {\n  const path = join3(directory, "fx-rate.json");\n  let inFlight = null;\n  let memoryFallback = null;\n  const fallbackResult = () => ({ rate: DEFAULT_CNY_RATE, source: "fallback", updatedAt: null });\n  const get = () => {\n    if (existsSync3(path)) {\n      try {\n        const data = JSON.parse(readFileSync2(path, "utf8"));\n        if (data && typeof data === "object" && isValidFxRate(data.usdToCny)) {\n          const updatedAt = typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) && data.updatedAt > 0 ? data.updatedAt : null;\n          const source = typeof data.source === "string" && data.source ? data.source : "cache";\n          return { rate: data.usdToCny, source, updatedAt };\n        }\n      } catch {\n      }\n      return fallbackResult();\n    }\n    if (memoryFallback && isValidFxRate(memoryFallback.rate)) return { ...memoryFallback };\n    return fallbackResult();\n  };\n  const isFresh = (entry) => typeof entry?.updatedAt === "number" && Number.isFinite(entry.updatedAt) && Date.now() - entry.updatedAt < ttlMs;\n  const isStale = () => !isFresh(get());\n  const save = (record) => {\n    try {\n      atomicWriteJson(path, record);\n      memoryFallback = null;\n    } catch {\n      memoryFallback = { rate: record.usdToCny, source: record.source, updatedAt: record.updatedAt };\n    }\n  };\n  const refresh = ({ force = false } = {}) => {\n    const cached = get();\n    if (!force && isFresh(cached)) return Promise.resolve(cached);\n    if (inFlight) return inFlight;\n    const run = (async () => {\n      for (const url of FX_SOURCES) {\n        try {\n          const res = await fetcher(url, {\n            headers: { Accept: "application/json" },\n            signal: AbortSignal.timeout(FX_TIMEOUT_MS)\n          });\n          if (!res?.ok) continue;\n          const json = typeof res.text === "function" ? JSON.parse(await res.text()) : typeof res.json === "function" ? await res.json() : null;\n          const rate = parseExchangeRate(json);\n          if (rate == null) continue;\n          const updatedAt = Date.now();\n          save({ usdToCny: rate, updatedAt, source: url });\n          return { rate, source: url, updatedAt };\n        } catch {\n        }\n      }\n      return get();\n    })().finally(() => {\n      if (inFlight === run) inFlight = null;\n    });\n    inFlight = run;\n    return run;\n  };\n  return { get, refresh, isStale };\n}\n\n// lib/preferences.mjs\nimport { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";\nimport { join as join4 } from "node:path";\nvar CURRENCIES = Object.freeze(["USD", "CNY"]);\nvar TOKEN_UNITS = Object.freeze(["compact", "zh"]);\nvar PRICING_MODES = Object.freeze(["standard", "promo"]);\nvar DEFAULT_PREFERENCES = Object.freeze({\n  range: "7d",\n  currency: "USD",\n  tokenUnit: "compact",\n  pricingMode: "standard"\n});\nvar isValid = (key, value) => {\n  if (key === "range") return RANGE_PRESETS.includes(value);\n  if (key === "currency") return CURRENCIES.includes(value);\n  if (key === "tokenUnit") return TOKEN_UNITS.includes(value);\n  if (key === "pricingMode") return PRICING_MODES.includes(value);\n  return false;\n};\nfunction normalizePreferences(raw = {}) {\n  const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};\n  return {\n    range: isValid("range", input.range) ? input.range : DEFAULT_PREFERENCES.range,\n    currency: isValid("currency", input.currency) ? input.currency : DEFAULT_PREFERENCES.currency,\n    tokenUnit: isValid("tokenUnit", input.tokenUnit) ? input.tokenUnit : DEFAULT_PREFERENCES.tokenUnit,\n    pricingMode: isValid("pricingMode", input.pricingMode) ? input.pricingMode : DEFAULT_PREFERENCES.pricingMode\n  };\n}\nfunction createPreferencesStore(directory) {\n  const filePath = join4(directory, "preferences.json");\n  return {\n    get() {\n      try {\n        if (!existsSync4(filePath)) return normalizePreferences();\n        return normalizePreferences(JSON.parse(readFileSync3(filePath, "utf8")));\n      } catch {\n        return normalizePreferences();\n      }\n    },\n    set(patch = {}) {\n      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {\n        return this.get();\n      }\n      const next = { ...this.get() };\n      let changed = false;\n      for (const [key, value] of Object.entries(patch)) {\n        if (isValid(key, value) && next[key] !== value) {\n          next[key] = value;\n          changed = true;\n        }\n      }\n      if (changed || !existsSync4(filePath)) {\n        atomicWriteJson(filePath, next);\n      }\n      return next;\n    }\n  };\n}\n\n// lib/overview.mjs\nvar HEATMAP_TOTAL_CELLS = 371;\nvar HEALTH_BUCKETS = 32;\nvar PROJECT_BUCKETS = 28;\nvar pad2 = (v) => String(v).padStart(2, "0");\nvar fmtDateShort = (d) => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;\nvar fmtTimeShort = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;\nvar dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;\nfunction buildHeatmap(requests, range) {\n  const rangeEnd = Number.isFinite(range.end) ? range.end : Date.now();\n  const rangeStart = Number.isFinite(range.start) && range.start < rangeEnd ? range.start : rangeEnd - DAY_DURATION_MS;\n  const spanMs = Math.max(6e4, rangeEnd - rangeStart);\n  const spanDays = spanMs / DAY_DURATION_MS;\n  const tokens = Array(HEATMAP_TOTAL_CELLS).fill(0);\n  const reqCounts = Array(HEATMAP_TOTAL_CELLS).fill(0);\n  const cost = Array(HEATMAP_TOTAL_CELLS).fill(0);\n  const labels = Array(HEATMAP_TOTAL_CELLS).fill("");\n  let ticks = [];\n  let mode = "bucketed";\n  if (spanDays >= 365) {\n    mode = "daily";\n    const dayTokens = /* @__PURE__ */ new Map();\n    const dayReqs = /* @__PURE__ */ new Map();\n    const dayCost = /* @__PURE__ */ new Map();\n    for (const r of requests) {\n      if (!Number.isFinite(r.timestampMs)) continue;\n      const k = dayKey(new Date(r.timestampMs));\n      const t = (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);\n      dayTokens.set(k, (dayTokens.get(k) || 0) + t);\n      dayReqs.set(k, (dayReqs.get(k) || 0) + 1);\n      dayCost.set(k, (dayCost.get(k) || 0) + (Number.isFinite(r.costUsd) ? r.costUsd : 0));\n    }\n    const start = new Date(rangeEnd);\n    start.setHours(12, 0, 0, 0);\n    start.setDate(start.getDate() - 364 - start.getDay());\n    for (let i = 0; i < HEATMAP_TOTAL_CELLS; i++) {\n      const d = new Date(start);\n      d.setDate(start.getDate() + i);\n      const k = dayKey(d);\n      labels[i] = k;\n      tokens[i] = dayTokens.get(k) || 0;\n      reqCounts[i] = dayReqs.get(k) || 0;\n      cost[i] = Number((dayCost.get(k) || 0).toFixed(6));\n    }\n    ticks = [0, 91, 182, 273, 370].map((i) => {\n      const d = new Date(start);\n      d.setDate(start.getDate() + i);\n      return fmtDateShort(d);\n    });\n  } else {\n    const stepMs = spanMs / HEATMAP_TOTAL_CELLS;\n    const showTime = spanDays <= 2;\n    for (const r of requests) {\n      if (!Number.isFinite(r.timestampMs)) continue;\n      const idx = Math.min(HEATMAP_TOTAL_CELLS - 1, Math.max(0, Math.floor((r.timestampMs - rangeStart) / stepMs)));\n      tokens[idx] += (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);\n      reqCounts[idx] += 1;\n      cost[idx] += Number.isFinite(r.costUsd) ? r.costUsd : 0;\n    }\n    for (let i = 0; i < HEATMAP_TOTAL_CELLS; i++) {\n      const s = new Date(rangeStart + i * stepMs);\n      const e = new Date(rangeStart + (i + 1) * stepMs);\n      labels[i] = stepMs >= DAY_DURATION_MS ? dayKey(s) : showTime ? `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtTimeShort(e)}` : `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtDateShort(e)} ${fmtTimeShort(e)}`;\n      cost[i] = Number(cost[i].toFixed(6));\n    }\n    ticks = [0, 92, 185, 278, 370].map((i) => {\n      const d = new Date(rangeStart + i * stepMs);\n      return showTime ? fmtTimeShort(d) : fmtDateShort(d);\n    });\n  }\n  return {\n    totalCells: HEATMAP_TOTAL_CELLS,\n    mode,\n    labels,\n    ticks,\n    series: { tokens, requests: reqCounts, cost }\n  };\n}\nfunction buildHealth(summary, range) {\n  const entries = summary.models.filter((m) => m.requests > 0).slice(0, 8);\n  const span = Math.max(1, range.end - range.start);\n  const byModel = /* @__PURE__ */ new Map();\n  for (const model of entries) {\n    byModel.set(model.id, Array.from({ length: HEALTH_BUCKETS }, () => ({ good: 0, errors: 0, total: 0 })));\n  }\n  for (const r of summary.requests) {\n    const id = modelIdentity(r.model).id;\n    const buckets = byModel.get(id);\n    if (!buckets) continue;\n    const idx = Math.min(HEALTH_BUCKETS - 1, Math.max(0, Math.floor((r.timestampMs - range.start) / span * HEALTH_BUCKETS)));\n    buckets[idx].total++;\n    if (r.status === "success") buckets[idx].good++;\n    if (r.status === "error") buckets[idx].errors++;\n  }\n  const overallTotal = summary.success + summary.errors;\n  return {\n    overallSuccessRate: overallTotal ? Math.round(summary.success / overallTotal * 100) : null,\n    models: entries.map((model) => {\n      const denom = model.success + model.errors;\n      return {\n        id: model.id,\n        successRate: denom ? Math.round(model.success / denom * 100) : null,\n        buckets: byModel.get(model.id)\n      };\n    })\n  };\n}\nfunction buildProjects(requests, range) {\n  const projectStats = summarizeProjects(requests);\n  const rangeEnd = Number.isFinite(range.end) ? range.end : Date.now();\n  const rangeStart = Number.isFinite(range.start) && range.start < rangeEnd ? range.start : rangeEnd - DAY_DURATION_MS;\n  const spanMs = Math.max(6e4, rangeEnd - rangeStart);\n  const stepMs = spanMs / PROJECT_BUCKETS;\n  const showTime = spanMs / DAY_DURATION_MS <= 2;\n  const bucketLabels = Array.from({ length: PROJECT_BUCKETS }, (_, i) => {\n    const s = new Date(rangeStart + i * stepMs);\n    const e = new Date(rangeStart + (i + 1) * stepMs);\n    return showTime ? `${fmtDateShort(s)} ${fmtTimeShort(s)} - ${fmtTimeShort(e)}` : `${fmtDateShort(s)} - ${fmtDateShort(e)}`;\n  });\n  const axisTicks = [\n    showTime ? fmtTimeShort(new Date(rangeStart)) : fmtDateShort(new Date(rangeStart)),\n    showTime ? fmtTimeShort(new Date(rangeStart + spanMs / 2)) : fmtDateShort(new Date(rangeStart + spanMs / 2)),\n    showTime ? fmtTimeShort(new Date(rangeEnd)) : fmtDateShort(new Date(rangeEnd))\n  ];\n  const heatByProject = /* @__PURE__ */ new Map();\n  for (const p of projectStats) {\n    heatByProject.set(p.id, {\n      tokens: Array(PROJECT_BUCKETS).fill(0),\n      requests: Array(PROJECT_BUCKETS).fill(0),\n      cost: Array(PROJECT_BUCKETS).fill(0)\n    });\n  }\n  for (const r of requests) {\n    if (!Number.isFinite(r.timestampMs)) continue;\n    const pid = projectIdentity(r).id;\n    const heat = heatByProject.get(pid);\n    if (!heat) continue;\n    const idx = Math.min(PROJECT_BUCKETS - 1, Math.max(0, Math.floor((r.timestampMs - rangeStart) / stepMs)));\n    heat.tokens[idx] += (r.inputTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0);\n    heat.requests[idx] += 1;\n    heat.cost[idx] += Number.isFinite(r.costUsd) ? r.costUsd : 0;\n  }\n  return {\n    totalProjects: projectStats.length,\n    bucketLabels,\n    axisTicks,\n    items: projectStats.map((p) => {\n      const heat = heatByProject.get(p.id);\n      return {\n        id: p.id,\n        name: p.name,\n        displayName: p.displayName,\n        path: p.path,\n        unassigned: p.unassigned,\n        requests: p.requests,\n        conversations: p.conversations,\n        activeDays: p.activeDays,\n        tokens: p.tokens,\n        cost: p.cost,\n        cacheHitPercent: p.cacheHitPercent,\n        heat: {\n          tokens: heat.tokens,\n          requests: heat.requests,\n          cost: heat.cost.map((v) => Number(v.toFixed(6)))\n        }\n      };\n    })\n  };\n}\nfunction buildOverviewPayload({\n  appDataDir,\n  dataDir,\n  pricingStore,\n  fxStore,\n  prefsStore,\n  query = {},\n  now = Date.now()\n} = {}) {\n  const savedPrefs = prefsStore ? prefsStore.get() : normalizePreferences();\n  const effectivePrefs = normalizePreferences({\n    range: query.range ?? savedPrefs.range,\n    currency: query.currency ?? savedPrefs.currency,\n    tokenUnit: query.tokenUnit ?? savedPrefs.tokenUnit,\n    pricingMode: query.pricingMode ?? savedPrefs.pricingMode\n  });\n  const dashboard = usageDashboard(appDataDir, {\n    cacheDir: dataDir,\n    force: query.force === true,\n    maxAgeMs: query.force === true ? 0 : void 0\n  });\n  const pricingState = pricingStore.get();\n  const fxState = fxStore.get();\n  const pricedRequests = dashboard.requests.map((r) => ({\n    ...r,\n    costUsd: estimateCost(r, pricingState.rates, { pricingMode: effectivePrefs.pricingMode })\n  }));\n  const validTimestamps = pricedRequests.map((r) => r.timestampMs).filter(Number.isFinite);\n  const oldestTimestamp = validTimestamps.length ? Math.min(...validTimestamps) : null;\n  const range = dateRange(effectivePrefs.range, now, {\n    start: query.start,\n    end: query.end,\n    oldestTimestamp: oldestTimestamp ?? now\n  });\n  const summary = summarizeRequests(pricedRequests, range);\n  const avgCost = summary.priced > 0 && summary.cost != null ? summary.cost / summary.priced : null;\n  const activeModels = summary.models.filter((m) => m.requests > 0);\n  return {\n    prefs: effectivePrefs,\n    fx: fxState,\n    pricing: {\n      mode: effectivePrefs.pricingMode,\n      checkedAt: pricingState.checkedAt,\n      status: pricingState.status,\n      rateCount: pricingState.rates.length\n    },\n    range,\n    summary: {\n      totalRequests: summary.requests.length,\n      success: summary.success,\n      errors: summary.errors,\n      tokens: summary.tokens,\n      inputTokens: summary.inputTokens,\n      cacheReadTokens: summary.cacheReadTokens,\n      outputTokens: summary.outputTokens,\n      cacheHitPercent: summary.cacheHitPercent,\n      cost: summary.cost,\n      priced: summary.priced,\n      avgCost,\n      points: summary.points\n    },\n    heatmap: buildHeatmap(summary.requests, range),\n    health: buildHealth(summary, range),\n    distribution: {\n      models: distributionModels(summary.models, 5)\n    },\n    projects: buildProjects(summary.requests, range),\n    models: activeModels,\n    updatedAtMs: dashboard.updatedAtMs || now\n  };\n}\nvar RANGE_LABELS = {\n  "7d": "\\u6700\\u8FD1 7 \\u5929",\n  today: "\\u4ECA\\u5929",\n  "24h": "\\u6700\\u8FD1 24 \\u5C0F\\u65F6",\n  yesterday: "\\u6628\\u5929",\n  week: "\\u672C\\u5468",\n  month: "\\u672C\\u6708",\n  "30d": "\\u6700\\u8FD1 30 \\u5929",\n  all: "\\u5168\\u90E8\\u65F6\\u95F4",\n  custom: "\\u81EA\\u5B9A\\u4E49\\u65E5\\u671F"\n};\nfunction formatTokenCount(value, unit) {\n  if (value == null || !Number.isFinite(Number(value))) return "-";\n  const v = Number(value);\n  if (unit === "zh") {\n    const strip = (s) => s.replace(/\\.0+$|(\\.\\d*[1-9])0+$/, "$1");\n    if (Math.abs(v) >= 1e8) return `${strip((v / 1e8).toFixed(2))}\\u4EBF`;\n    if (Math.abs(v) >= 1e4) return `${strip((v / 1e4).toFixed(Math.abs(v) >= 1e6 ? 1 : 2))}\\u4E07`;\n    return String(Math.round(v));\n  }\n  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);\n}\nfunction formatMoney(value, currency, fxRate) {\n  if (value == null || !Number.isFinite(Number(value))) return "-";\n  const isCny = currency === "CNY";\n  const amt = isCny ? Number(value) * fxRate : Number(value);\n  const abs = Math.abs(amt);\n  return `${amt < 0 ? "-" : ""}${isCny ? "\\xA5" : "$"}${abs.toFixed(abs !== 0 && abs < 0.01 ? 4 : 2)}`;\n}\nfunction formatOverviewTextSummary(payload) {\n  const { prefs, fx, range, summary, models } = payload;\n  const label = RANGE_LABELS[range.preset] || range.preset;\n  const lines = [\n    `## \\u7528\\u91CF\\u7EDF\\u8BA1\\u6982\\u89C8\\uFF08${label}\\uFF09`,\n    `- \\u7EDF\\u8BA1\\u8303\\u56F4\\uFF1A${range.startDate} \\u81F3 ${range.endDate}`,\n    `- \\u8BF7\\u6C42\\u6B21\\u6570\\uFF1A${summary.totalRequests}\\uFF08\\u6210\\u529F ${summary.success}\\uFF0C\\u9519\\u8BEF ${summary.errors}\\uFF09`,\n    `- \\u7D2F\\u8BA1 Token\\uFF1A${formatTokenCount(summary.tokens, prefs.tokenUnit)}\\uFF08\\u8F93\\u5165 ${formatTokenCount(summary.inputTokens + summary.cacheReadTokens, prefs.tokenUnit)} / \\u8F93\\u51FA ${formatTokenCount(summary.outputTokens, prefs.tokenUnit)}\\uFF09`,\n    `- \\u7F13\\u5B58\\u547D\\u4E2D\\u7387\\uFF1A${summary.cacheHitPercent == null ? "-" : `${summary.cacheHitPercent.toFixed(1)}%`}`,\n    `- \\u53C2\\u8003\\u8D39\\u7528\\uFF08${prefs.pricingMode === "promo" ? "\\u9996\\u53D1\\u4F18\\u60E0" : "\\u6807\\u51C6\\u4EF7"} / ${prefs.currency}\\uFF09\\uFF1A${formatMoney(summary.cost, prefs.currency, fx.rate)}`\n  ];\n  if (models.length) {\n    lines.push("- \\u4E3B\\u8981\\u6A21\\u578B\\uFF1A");\n    for (const m of models.slice(0, 3)) {\n      lines.push(`  - ${m.id}\\uFF1A${m.requests} \\u6B21\\uFF0C${formatTokenCount(m.tokens, prefs.tokenUnit)} Token\\uFF0C${formatMoney(m.cost, prefs.currency, fx.rate)}`);\n    }\n  } else {\n    lines.push("- \\u6B64\\u65F6\\u95F4\\u8303\\u56F4\\u5185\\u6682\\u65E0\\u672C\\u5730\\u8BF7\\u6C42\\u8BB0\\u5F55\\u3002");\n  }\n  return lines.join("\\n");\n}\n\n// lib/updater.mjs\nimport { createHash as createHash2 } from "node:crypto";\nimport { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { dirname as dirname2, isAbsolute, join as join6, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";\nimport { pathToFileURL } from "node:url";\nimport { inflateRawSync } from "node:zlib";\n\n// lib/installer.mjs\nimport { createHash } from "node:crypto";\nimport { spawnSync } from "node:child_process";\nimport { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, rmSync } from "node:fs";\nimport { homedir as homedir2 } from "node:os";\nimport { join as join5, resolve as resolve2 } from "node:path";\nvar PLUGIN_NAME = "agy-usage-stats";\nvar INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";\nvar MIN_NODE_VERSION = [22, 13];\nvar RUNTIME_FILES = Object.freeze([\n  "plugin.json",\n  "mcp_config.json",\n  "hooks.json",\n  "README.md",\n  "LICENSE",\n  "assets/logo.svg",\n  "rules/AGENTS.md",\n  "dist/server.mjs",\n  "dist/server-core.mjs",\n  "dist/turn-duration-hook.mjs",\n  "dist/usage-app.html",\n  "lib/atomic-fs.mjs",\n  "lib/installer.mjs",\n  "scripts/uninstall.mjs"\n]);\nvar CACHE_DATA_FILES = Object.freeze([\n  "db-events-cache.json",\n  "usage-history-cache.json",\n  "fx-rate.json",\n  "pricing.json",\n  "update-check.json"\n]);\nvar sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");\nvar hasNonAscii = (value) => typeof value === "string" && /[^\\x00-\\x7f]/.test(value);\nvar isAsciiNodePath = (value) => typeof value === "string" && value.length > 0 && !/[^\\x20-\\x7e]/.test(value) && /(?:^|[\\\\/])node\\.exe$/i.test(value);\nfunction getEnvValue(env, name) {\n  if (!env || typeof env !== "object") return "";\n  if (typeof env[name] === "string") return env[name];\n  const lower = name.toLowerCase();\n  for (const [key, value] of Object.entries(env)) {\n    if (key.toLowerCase() === lower && typeof value === "string") return value;\n  }\n  return "";\n}\nfunction parseNodeVersion(value) {\n  const match = String(value || "").match(/v?(\\d+)\\.(\\d+)(?:\\.(\\d+))?/i);\n  return match ? [Number(match[1]), Number(match[2])] : null;\n}\nfunction isSupportedNodeVersion(value) {\n  const version = parseNodeVersion(value);\n  return Boolean(version && (version[0] > MIN_NODE_VERSION[0] || version[0] === MIN_NODE_VERSION[0] && version[1] >= MIN_NODE_VERSION[1]));\n}\nfunction defaultProbeNode(command) {\n  if (typeof command !== "string" || !command.trim() || /[\\r\\n]/.test(command)) {\n    return { exit: 1, version: "" };\n  }\n  let result;\n  if (/\\.(?:cmd|bat)$/i.test(command)) {\n    if (command.includes(\'"\')) return { exit: 1, version: "" };\n    result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${command}" --version"`], {\n      encoding: "utf8",\n      windowsHide: true,\n      windowsVerbatimArguments: true,\n      timeout: 5e3\n    });\n  } else {\n    result = spawnSync(command, ["--version"], {\n      encoding: "utf8",\n      windowsHide: true,\n      timeout: 5e3\n    });\n  }\n  if (result.error) return { exit: 1, version: "" };\n  return { exit: result.status ?? 1, version: `${result.stdout || ""}${result.stderr || ""}` };\n}\nfunction defaultFindNodeInPath(env) {\n  const result = spawnSync("where.exe", ["node"], {\n    encoding: "utf8",\n    windowsHide: true,\n    timeout: 5e3,\n    ...env ? { env } : {}\n  });\n  if (result.error || result.status !== 0) return [];\n  return String(result.stdout || "").split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);\n}\nfunction probeSucceeded(result) {\n  if (typeof result === "boolean") return result;\n  if (typeof result === "number") return result === 0;\n  if (result && typeof result === "object") {\n    if ("ok" in result) return Boolean(result.ok);\n    return Number(result.exit ?? result.status ?? result.exitCode) === 0;\n  }\n  return false;\n}\nfunction probeVersion(result) {\n  if (typeof result === "string") return result;\n  return String(result?.version ?? result?.stdout ?? "");\n}\nfunction resolveInstallPaths({ home = homedir2(), targetDir } = {}) {\n  const resolvedHome = resolve2(home);\n  const pluginDir = targetDir ? resolve2(targetDir) : join5(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);\n  const dataDir = join5(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);\n  return { home: resolvedHome, pluginDir, dataDir };\n}\nfunction resolveWindowsNodeCommand({\n  platform = process.platform,\n  env = process.env,\n  home = homedir2(),\n  execPath = process.execPath,\n  probeNode = defaultProbeNode,\n  findNodeInPath = defaultFindNodeInPath\n} = {}) {\n  if (platform !== "win32") {\n    return { patched: false, command: "node", reason: "non-windows" };\n  }\n  const appData = getEnvValue(env, "APPDATA");\n  const userProfile = getEnvValue(env, "USERPROFILE");\n  const sidecarPath = appData ? join5(appData, "Antigravity", "bin", "agy-node.cmd") : null;\n  const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);\n  let brokenAgyNodeTrigger = false;\n  if (!nonAsciiTrigger && sidecarPath && existsSync5(sidecarPath)) {\n    try {\n      const res = probeNode(sidecarPath);\n      const versionText = probeVersion(res).trim();\n      brokenAgyNodeTrigger = !probeSucceeded(res) || versionText.length > 0 && !parseNodeVersion(versionText);\n    } catch {\n      brokenAgyNodeTrigger = true;\n    }\n  }\n  if (!nonAsciiTrigger && !brokenAgyNodeTrigger) {\n    return { patched: false, command: "node", reason: "not-needed" };\n  }\n  const trigger = nonAsciiTrigger ? "non-ascii-path" : "broken-agy-node";\n  const candidates = [];\n  const trimmedExec = typeof execPath === "string" ? execPath.trim() : "";\n  if (isAsciiNodePath(trimmedExec)) candidates.push(trimmedExec);\n  try {\n    for (const raw of findNodeInPath(env) || []) {\n      const candidate = typeof raw === "string" ? raw.trim() : "";\n      if (isAsciiNodePath(candidate)) candidates.push(candidate);\n    }\n  } catch {\n  }\n  const seen = /* @__PURE__ */ new Set();\n  for (const candidate of candidates) {\n    const key = candidate.toLowerCase();\n    if (seen.has(key)) continue;\n    seen.add(key);\n    try {\n      const res = probeNode(candidate);\n      if (probeSucceeded(res) && isSupportedNodeVersion(probeVersion(res))) {\n        return { patched: true, command: candidate, reason: "ascii-node", trigger };\n      }\n    } catch {\n    }\n  }\n  return {\n    patched: false,\n    command: "node",\n    reason: "node-not-found",\n    trigger,\n    warning: "\\u68C0\\u6D4B\\u5230 Windows \\u7528\\u6237\\u76EE\\u5F55\\u5305\\u542B\\u975E ASCII \\u5B57\\u7B26\\u6216 Antigravity \\u81EA\\u5E26 agy-node.cmd \\u65E0\\u6CD5\\u6B63\\u5E38\\u6267\\u884C\\uFF0C\\u4F46\\u672A\\u627E\\u5230\\u53EF\\u7528\\u7684\\u7EAF ASCII \\u8DEF\\u5F84 Node.js\\uFF08>= 22.13\\uFF09\\u3002\\u8BF7\\u5C06 Node.js 22.13+ \\u5B89\\u88C5\\u5230\\u7EAF ASCII \\u8DEF\\u5F84\\uFF08\\u4F8B\\u5982 C:\\\\Program Files\\\\nodejs\\\\\\uFF09\\u540E\\u91CD\\u65B0\\u5B89\\u88C5\\u3002"\n  };\n}\nfunction readJson(path) {\n  return JSON.parse(readFileSync4(path, "utf8"));\n}\nfunction assertOwnedInstallDir(pluginDir) {\n  if (!existsSync5(pluginDir)) return;\n  const manifestPath = join5(pluginDir, "plugin.json");\n  if (existsSync5(manifestPath)) {\n    const manifest = readJson(manifestPath);\n    if (manifest?.name !== PLUGIN_NAME) {\n      throw new Error(`\\u76EE\\u6807\\u76EE\\u5F55\\u5DF2\\u5305\\u542B\\u5176\\u4ED6\\u63D2\\u4EF6\\uFF08${manifest?.name || "unknown"}\\uFF09\\uFF1A${pluginDir}`);\n    }\n    return;\n  }\n  const installMetaPath = join5(pluginDir, INSTALL_MANIFEST_FILE);\n  if (existsSync5(installMetaPath)) {\n    const meta = readJson(installMetaPath);\n    if (meta?.name !== PLUGIN_NAME) {\n      throw new Error(`\\u76EE\\u6807\\u76EE\\u5F55\\u5DF2\\u5305\\u542B\\u5176\\u4ED6\\u9879\\u76EE\\uFF1A${pluginDir}`);\n    }\n  }\n}\nfunction patchHooksConfigJson(rawText, nodeCommand) {\n  if (!nodeCommand || nodeCommand === "node") {\n    return typeof rawText === "string" ? rawText : Buffer.from(rawText).toString("utf8");\n  }\n  const text = typeof rawText === "string" ? rawText : Buffer.from(rawText).toString("utf8");\n  const hooksConfig = JSON.parse(text);\n  const patchHandler = (handler) => {\n    if (handler && typeof handler.command === "string" && handler.command.startsWith("node ")) {\n      handler.command = `"${nodeCommand}" ${handler.command.slice(5)}`;\n    }\n  };\n  for (const spec of Object.values(hooksConfig || {})) {\n    if (!spec || typeof spec !== "object") continue;\n    for (const key of ["SessionStart", "PreInvocation", "PostInvocation", "Stop"]) {\n      if (Array.isArray(spec[key])) spec[key].forEach(patchHandler);\n    }\n    for (const key of ["PreToolUse", "PostToolUse"]) {\n      if (!Array.isArray(spec[key])) continue;\n      for (const group of spec[key]) {\n        if (Array.isArray(group?.hooks)) group.hooks.forEach(patchHandler);\n      }\n    }\n  }\n  return JSON.stringify(hooksConfig, null, 2) + "\\n";\n}\nfunction installPlugin({\n  source,\n  home = homedir2(),\n  targetDir,\n  platform = process.platform,\n  env = process.env,\n  execPath = process.execPath,\n  probeNode,\n  findNodeInPath\n} = {}) {\n  const sourceDir = resolve2(source);\n  const srcManifestPath = join5(sourceDir, "plugin.json");\n  if (!existsSync5(srcManifestPath)) {\n    throw new Error(`\\u6E90\\u76EE\\u5F55\\u7F3A\\u5C11 plugin.json\\uFF1A${sourceDir}`);\n  }\n  const srcManifest = readJson(srcManifestPath);\n  if (srcManifest?.name !== PLUGIN_NAME) {\n    throw new Error(`\\u6E90\\u76EE\\u5F55\\u63D2\\u4EF6\\u540D\\u79F0\\u4E0D\\u5339\\u914D\\uFF1A${srcManifest?.name || "unknown"}`);\n  }\n  const version = String(srcManifest.version || "1.0.0");\n  for (const rel of RUNTIME_FILES) {\n    if (!existsSync5(join5(sourceDir, rel))) {\n      throw new Error(`\\u7F3A\\u5C11\\u8FD0\\u884C\\u6587\\u4EF6\\uFF1A${rel}\\uFF08\\u8BF7\\u5148\\u8FD0\\u884C npm run build \\u6216\\u4F7F\\u7528\\u5B8C\\u6574 Release \\u5305\\uFF09`);\n    }\n  }\n  const { home: resolvedHome, pluginDir, dataDir } = resolveInstallPaths({ home, targetDir });\n  assertOwnedInstallDir(pluginDir);\n  const nodeRes = resolveWindowsNodeCommand({\n    platform,\n    env,\n    home: resolvedHome,\n    execPath,\n    ...probeNode ? { probeNode } : {},\n    ...findNodeInPath ? { findNodeInPath } : {}\n  });\n  const plannedWrites = RUNTIME_FILES.map((rel) => {\n    const src = join5(sourceDir, rel);\n    const dst = join5(pluginDir, rel);\n    let nextBytes = readFileSync4(src);\n    if (rel === "mcp_config.json" && nodeRes.patched) {\n      const mcpConfig = JSON.parse(nextBytes.toString("utf8"));\n      if (mcpConfig?.mcpServers?.["usage-stats"]) {\n        mcpConfig.mcpServers["usage-stats"].command = nodeRes.command;\n        nextBytes = Buffer.from(JSON.stringify(mcpConfig, null, 2) + "\\n", "utf8");\n      }\n    } else if (rel === "hooks.json" && nodeRes.patched) {\n      nextBytes = Buffer.from(patchHooksConfigJson(nextBytes, nodeRes.command), "utf8");\n    }\n    return { rel, dst, nextBytes };\n  });\n  const files = plannedWrites.map(({ rel, nextBytes }) => ({\n    path: rel,\n    sha256: sha256(nextBytes)\n  }));\n  const installManifest = {\n    name: PLUGIN_NAME,\n    version,\n    installedAt: (/* @__PURE__ */ new Date()).toISOString(),\n    nodeCommand: nodeRes.command,\n    files\n  };\n  mkdirSync2(pluginDir, { recursive: true });\n  const backups = [];\n  const manifestDst = join5(pluginDir, INSTALL_MANIFEST_FILE);\n  try {\n    for (const item of plannedWrites) {\n      const existed = existsSync5(item.dst);\n      const prevBytes = existed ? readFileSync4(item.dst) : null;\n      backups.push({ dst: item.dst, existed, prevBytes });\n      atomicWriteFile(item.dst, item.nextBytes);\n    }\n    const manifestExisted = existsSync5(manifestDst);\n    const manifestPrevBytes = manifestExisted ? readFileSync4(manifestDst) : null;\n    backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });\n    atomicWriteJson(manifestDst, installManifest);\n    for (const file of files) {\n      const actual = sha256(readFileSync4(join5(pluginDir, file.path)));\n      if (actual !== file.sha256) {\n        throw new Error(`\\u5B89\\u88C5\\u540E\\u6821\\u9A8C\\u5931\\u8D25\\uFF1A${file.path}`);\n      }\n    }\n  } catch (err) {\n    for (let i = backups.length - 1; i >= 0; i--) {\n      const backup = backups[i];\n      try {\n        if (backup.existed && backup.prevBytes != null) {\n          atomicWriteFile(backup.dst, backup.prevBytes);\n        } else {\n          rmSync(backup.dst, { force: true });\n        }\n      } catch {\n      }\n    }\n    throw err;\n  }\n  return {\n    name: PLUGIN_NAME,\n    version,\n    destination: pluginDir,\n    dataDir,\n    nodeCommand: nodeRes.command,\n    nodeReason: nodeRes.reason,\n    ...nodeRes.warning ? { nodeWarning: nodeRes.warning } : {}\n  };\n}\n\n// lib/updater.mjs\nvar DEFAULT_REPO = "melo7up/agy-usage-reply";\nvar DEFAULT_RELEASE_API_URL = `https://api.github.com/repos/${DEFAULT_REPO}/releases/latest`;\nvar UPDATE_CACHE_FILE = "update-check.json";\nvar DEFAULT_CHECK_TTL_MS = 6 * 60 * 60 * 1e3;\nvar ALLOWED_GITHUB_HOSTS = /* @__PURE__ */ new Set([\n  "github.com",\n  "api.github.com",\n  "objects.githubusercontent.com",\n  "release-assets.githubusercontent.com",\n  "raw.githubusercontent.com",\n  "codeload.github.com"\n]);\nvar CHECK_TIMEOUT_MS = 15e3;\nvar DOWNLOAD_TIMEOUT_MS = 6e4;\nvar RETRY_DELAY_MS = 600;\nvar MAX_RELEASE_NOTES_CHARS = 4e3;\nvar MAX_ZIP_ENTRIES = 200;\nvar MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;\nvar MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;\nvar MAX_SHA_FILE_BYTES = 64 * 1024;\nvar CRC32_TABLE = (() => {\n  const table = new Uint32Array(256);\n  for (let i = 0; i < 256; i++) {\n    let c = i;\n    for (let j = 0; j < 8; j++) {\n      c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;\n    }\n    table[i] = c >>> 0;\n  }\n  return table;\n})();\nfunction crc32(bytes) {\n  let crc = 4294967295;\n  for (let i = 0; i < bytes.length; i++) {\n    crc = CRC32_TABLE[(crc ^ bytes[i]) & 255] ^ crc >>> 8;\n  }\n  return (crc ^ 4294967295) >>> 0;\n}\nfunction sha256Hex(bytes) {\n  return createHash2("sha256").update(bytes).digest("hex");\n}\nfunction truncateText(value, maxChars = MAX_RELEASE_NOTES_CHARS) {\n  const text = typeof value === "string" ? value.trim() : "";\n  if (text.length <= maxChars) return text;\n  return `${text.slice(0, maxChars - 1)}\\u2026`;\n}\nfunction parseSemver(raw) {\n  if (typeof raw !== "string") return null;\n  const cleaned = raw.trim().replace(/^[vV]/, "").split("+")[0];\n  const match = cleaned.match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?$/);\n  if (!match) return null;\n  const major = Number(match[1]);\n  const minor = Number(match[2]);\n  const patch = Number(match[3]);\n  if (![major, minor, patch].every(Number.isSafeInteger)) return null;\n  const prerelease = match[4] ? match[4].split(".").map((part) => /^\\d+$/.test(part) ? Number(part) : part) : [];\n  return { major, minor, patch, prerelease, normalized: `${major}.${minor}.${patch}${match[4] ? `-${match[4]}` : ""}` };\n}\nfunction compareSemver(a, b) {\n  const pa = parseSemver(a);\n  const pb = parseSemver(b);\n  if (!pa || !pb) return 0;\n  if (pa.major !== pb.major) return pa.major > pb.major ? 1 : -1;\n  if (pa.minor !== pb.minor) return pa.minor > pb.minor ? 1 : -1;\n  if (pa.patch !== pb.patch) return pa.patch > pb.patch ? 1 : -1;\n  const aPre = pa.prerelease;\n  const bPre = pb.prerelease;\n  if (aPre.length === 0 && bPre.length === 0) return 0;\n  if (aPre.length === 0) return 1;\n  if (bPre.length === 0) return -1;\n  const len = Math.max(aPre.length, bPre.length);\n  for (let i = 0; i < len; i++) {\n    if (i >= aPre.length) return -1;\n    if (i >= bPre.length) return 1;\n    const ai = aPre[i];\n    const bi = bPre[i];\n    if (ai === bi) continue;\n    const aNum = typeof ai === "number";\n    const bNum = typeof bi === "number";\n    if (aNum && bNum) return ai > bi ? 1 : -1;\n    if (aNum) return -1;\n    if (bNum) return 1;\n    return String(ai) > String(bi) ? 1 : -1;\n  }\n  return 0;\n}\nfunction isNewerVersion(remote, current) {\n  const pr = parseSemver(remote);\n  const pc = parseSemver(current);\n  if (!pr || !pc) return false;\n  return compareSemver(pr.normalized, pc.normalized) > 0;\n}\nfunction parseSha256Text(text) {\n  if (typeof text !== "string") return null;\n  const trimmed = text.trim();\n  if (!trimmed) return null;\n  const prefixed = trimmed.match(/^sha256:([0-9a-fA-F]{64})$/);\n  if (prefixed) return prefixed[1].toLowerCase();\n  const line = trimmed.split(/\\r?\\n/)[0].trim();\n  const match = line.match(/^([0-9a-fA-F]{64})(?:\\s+\\*?.+)?$/);\n  return match ? match[1].toLowerCase() : null;\n}\nfunction getAllowedOrigin(releaseApiUrl) {\n  if (!releaseApiUrl || releaseApiUrl === DEFAULT_RELEASE_API_URL) return null;\n  try {\n    return new URL(releaseApiUrl).origin;\n  } catch {\n    return null;\n  }\n}\nfunction isAllowedDownloadUrl(rawUrl, { releaseApiUrl = DEFAULT_RELEASE_API_URL } = {}) {\n  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;\n  let parsed;\n  try {\n    parsed = new URL(rawUrl);\n  } catch {\n    return false;\n  }\n  const customOrigin = getAllowedOrigin(releaseApiUrl);\n  if (customOrigin && parsed.origin === customOrigin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {\n    return true;\n  }\n  return parsed.protocol === "https:" && ALLOWED_GITHUB_HOSTS.has(parsed.hostname.toLowerCase());\n}\nfunction normalizeZipEntryName(rawName) {\n  if (typeof rawName !== "string" || !rawName || rawName.includes("\\0")) {\n    throw new Error("\\u538B\\u7F29\\u5305\\u5305\\u542B\\u975E\\u6CD5\\u6587\\u4EF6\\u8DEF\\u5F84");\n  }\n  const unixPath = rawName.replaceAll("\\\\", "/");\n  if (unixPath.startsWith("/") || /^[A-Za-z]:/.test(unixPath)) {\n    throw new Error(`\\u538B\\u7F29\\u5305\\u5305\\u542B\\u7EDD\\u5BF9\\u8DEF\\u5F84\\uFF1A${rawName}`);\n  }\n  const isDir = unixPath.endsWith("/");\n  const normalized = posix.normalize(unixPath);\n  if (normalized === ".." || normalized.startsWith("../") || normalized.includes("/../")) {\n    throw new Error(`\\u538B\\u7F29\\u5305\\u5305\\u542B\\u8D8A\\u754C\\u8DEF\\u5F84\\uFF1A${rawName}`);\n  }\n  return { relPath: isDir ? normalized.replace(/\\/+$/, "") : normalized, isDir };\n}\nfunction ensureInsideDir(baseDir, relPath) {\n  const resolvedBase = resolve3(baseDir);\n  const resolvedTarget = resolve3(resolvedBase, relPath);\n  const rel = relative(resolvedBase, resolvedTarget);\n  if (rel.startsWith("..") || isAbsolute(rel)) {\n    throw new Error(`\\u538B\\u7F29\\u5305\\u8DEF\\u5F84\\u8D8A\\u754C\\uFF1A${relPath}`);\n  }\n  if (resolvedTarget !== resolvedBase && !resolvedTarget.startsWith(resolvedBase + sep2)) {\n    throw new Error(`\\u538B\\u7F29\\u5305\\u8DEF\\u5F84\\u8D8A\\u754C\\uFF1A${relPath}`);\n  }\n  return resolvedTarget;\n}\nfunction findEocdOffset(buf) {\n  const minOffset = Math.max(0, buf.length - 65557);\n  for (let i = buf.length - 22; i >= minOffset; i--) {\n    if (buf.readUInt32LE(i) === 101010256) {\n      return i;\n    }\n  }\n  return -1;\n}\nfunction extractZipBuffer(zipBuffer, destDir) {\n  const buf = Buffer.isBuffer(zipBuffer) ? zipBuffer : Buffer.from(zipBuffer);\n  if (buf.length < 22) {\n    throw new Error("\\u66F4\\u65B0\\u5305\\u4E0D\\u662F\\u6709\\u6548\\u7684 ZIP \\u6587\\u4EF6");\n  }\n  const eocdOffset = findEocdOffset(buf);\n  if (eocdOffset < 0) {\n    throw new Error("\\u66F4\\u65B0\\u5305\\u7F3A\\u5C11 ZIP \\u7ED3\\u675F\\u76EE\\u5F55\\u8BB0\\u5F55");\n  }\n  const entryCount = buf.readUInt16LE(eocdOffset + 10);\n  const cdSize = buf.readUInt32LE(eocdOffset + 12);\n  const cdOffset = buf.readUInt32LE(eocdOffset + 16);\n  if (entryCount === 0 || entryCount > MAX_ZIP_ENTRIES) {\n    throw new Error(`\\u66F4\\u65B0\\u5305\\u6761\\u76EE\\u6570\\u91CF\\u5F02\\u5E38\\uFF08${entryCount}\\uFF09`);\n  }\n  if (cdOffset + cdSize > buf.length) {\n    throw new Error("\\u66F4\\u65B0\\u5305\\u4E2D\\u592E\\u76EE\\u5F55\\u5DF2\\u635F\\u574F");\n  }\n  const resolvedDest = resolve3(destDir);\n  mkdirSync3(resolvedDest, { recursive: true });\n  let cursor = cdOffset;\n  let totalBytes = 0;\n  const topDirs = /* @__PURE__ */ new Set();\n  let hasRootPluginJson = false;\n  for (let i = 0; i < entryCount; i++) {\n    if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== 33639248) {\n      throw new Error("\\u66F4\\u65B0\\u5305\\u4E2D\\u592E\\u76EE\\u5F55\\u6761\\u76EE\\u5DF2\\u635F\\u574F");\n    }\n    const method = buf.readUInt16LE(cursor + 10);\n    const expectedCrc = buf.readUInt32LE(cursor + 16);\n    const compSize = buf.readUInt32LE(cursor + 20);\n    const uncompSize = buf.readUInt32LE(cursor + 24);\n    const nameLen = buf.readUInt16LE(cursor + 28);\n    const extraLen = buf.readUInt16LE(cursor + 30);\n    const commentLen = buf.readUInt16LE(cursor + 32);\n    const localHeaderOffset = buf.readUInt32LE(cursor + 42);\n    const nameEnd = cursor + 46 + nameLen;\n    if (nameEnd > buf.length) {\n      throw new Error("\\u66F4\\u65B0\\u5305\\u6587\\u4EF6\\u540D\\u5B57\\u6BB5\\u8D8A\\u754C");\n    }\n    const rawName = buf.subarray(cursor + 46, nameEnd).toString("utf8");\n    cursor = nameEnd + extraLen + commentLen;\n    const { relPath, isDir } = normalizeZipEntryName(rawName);\n    if (!relPath || relPath === ".") continue;\n    const segments = relPath.split("/").filter(Boolean);\n    if (segments.length === 1 && relPath === "plugin.json" && !isDir) {\n      hasRootPluginJson = true;\n    } else if (segments.length > 0) {\n      topDirs.add(segments[0]);\n    }\n    const outPath = ensureInsideDir(resolvedDest, relPath);\n    if (isDir) {\n      mkdirSync3(outPath, { recursive: true });\n      continue;\n    }\n    if (localHeaderOffset + 30 > buf.length || buf.readUInt32LE(localHeaderOffset) !== 67324752) {\n      throw new Error(`\\u66F4\\u65B0\\u5305\\u672C\\u5730\\u6587\\u4EF6\\u5934\\u635F\\u574F\\uFF1A${rawName}`);\n    }\n    const localNameLen = buf.readUInt16LE(localHeaderOffset + 26);\n    const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);\n    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;\n    const dataEnd = dataStart + compSize;\n    if (dataEnd > buf.length) {\n      throw new Error(`\\u66F4\\u65B0\\u5305\\u6570\\u636E\\u6BB5\\u8D8A\\u754C\\uFF1A${rawName}`);\n    }\n    if (totalBytes + uncompSize > MAX_ZIP_TOTAL_BYTES) {\n      throw new Error("\\u66F4\\u65B0\\u5305\\u89E3\\u538B\\u4F53\\u79EF\\u8D85\\u8FC7\\u5B89\\u5168\\u4E0A\\u9650");\n    }\n    const compBytes = buf.subarray(dataStart, dataEnd);\n    let fileBytes;\n    if (method === 0) {\n      fileBytes = compBytes;\n    } else if (method === 8) {\n      fileBytes = inflateRawSync(compBytes, { maxOutputLength: MAX_ZIP_TOTAL_BYTES - totalBytes + 1 });\n    } else {\n      throw new Error(`\\u4E0D\\u652F\\u6301\\u7684 ZIP \\u538B\\u7F29\\u65B9\\u5F0F\\uFF08${method}\\uFF09\\uFF1A${rawName}`);\n    }\n    if (fileBytes.length !== uncompSize) {\n      throw new Error(`\\u66F4\\u65B0\\u5305\\u6587\\u4EF6\\u5927\\u5C0F\\u6821\\u9A8C\\u5931\\u8D25\\uFF1A${rawName}`);\n    }\n    const actualCrc = crc32(fileBytes);\n    if (actualCrc !== expectedCrc) {\n      throw new Error(`\\u66F4\\u65B0\\u5305 CRC32 \\u6821\\u9A8C\\u5931\\u8D25\\uFF1A${rawName}`);\n    }\n    totalBytes += fileBytes.length;\n    mkdirSync3(dirname2(outPath), { recursive: true });\n    writeFileSync2(outPath, fileBytes);\n  }\n  if (hasRootPluginJson) {\n    return resolvedDest;\n  }\n  if (topDirs.size === 1) {\n    const candidate = join6(resolvedDest, [...topDirs][0]);\n    if (existsSync6(join6(candidate, "plugin.json"))) {\n      return candidate;\n    }\n  }\n  throw new Error("\\u66F4\\u65B0\\u5305\\u4E2D\\u672A\\u627E\\u5230\\u6709\\u6548\\u7684 plugin.json");\n}\nfunction inspectInstallTarget(pluginDir) {\n  if (!pluginDir) {\n    return { canSelfUpdate: false, reason: "unmanaged-dir" };\n  }\n  const resolved = resolve3(pluginDir);\n  if (existsSync6(join6(resolved, ".git"))) {\n    return { canSelfUpdate: false, reason: "dev-repo" };\n  }\n  try {\n    const manifestPath = join6(resolved, "plugin.json");\n    const installMetaPath = join6(resolved, INSTALL_MANIFEST_FILE);\n    if (!existsSync6(manifestPath) || !existsSync6(installMetaPath)) {\n      return { canSelfUpdate: false, reason: "unmanaged-dir" };\n    }\n    const manifest = JSON.parse(readFileSync5(manifestPath, "utf8"));\n    const installMeta = JSON.parse(readFileSync5(installMetaPath, "utf8"));\n    if (manifest?.name !== PLUGIN_NAME || installMeta?.name !== PLUGIN_NAME) {\n      return { canSelfUpdate: false, reason: "unmanaged-dir" };\n    }\n    return { canSelfUpdate: true, reason: null };\n  } catch {\n    return { canSelfUpdate: false, reason: "unmanaged-dir" };\n  }\n}\nfunction selectReleaseAssets(assets) {\n  if (!Array.isArray(assets) || assets.length === 0) {\n    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };\n  }\n  const zipAssets = assets.filter((a) => typeof a?.name === "string" && /\\.zip$/i.test(a.name) && typeof a?.browser_download_url === "string");\n  const preferredZip = zipAssets.find((a) => /^agy-usage-stats-v.*\\.zip$/i.test(a.name)) || (zipAssets.length === 1 ? zipAssets[0] : null);\n  if (!preferredZip) {\n    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };\n  }\n  const shaName = `${preferredZip.name}.sha256`;\n  const shaAsset = assets.find((a) => typeof a?.name === "string" && a.name === shaName && typeof a?.browser_download_url === "string");\n  const assetDigest = parseSha256Text(preferredZip.digest);\n  const size = Number(preferredZip.size);\n  return {\n    assetName: preferredZip.name,\n    assetUrl: preferredZip.browser_download_url,\n    assetSize: Number.isFinite(size) && size >= 0 ? size : null,\n    sha256AssetUrl: shaAsset?.browser_download_url || null,\n    assetDigest\n  };\n}\nasync function readResponseBufferWithLimit(res, maxBytes) {\n  const contentLength = Number(res.headers?.get?.("content-length"));\n  if (Number.isFinite(contentLength) && contentLength > maxBytes) {\n    throw new Error("\\u4E0B\\u8F7D\\u6587\\u4EF6\\u4F53\\u79EF\\u8D85\\u8FC7\\u5B89\\u5168\\u4E0A\\u9650");\n  }\n  if (typeof res.arrayBuffer === "function") {\n    const ab = await res.arrayBuffer();\n    const buf2 = Buffer.from(ab);\n    if (buf2.length > maxBytes) {\n      throw new Error("\\u4E0B\\u8F7D\\u6587\\u4EF6\\u4F53\\u79EF\\u8D85\\u8FC7\\u5B89\\u5168\\u4E0A\\u9650");\n    }\n    return buf2;\n  }\n  const text = await res.text();\n  const buf = Buffer.from(text, "utf8");\n  if (buf.length > maxBytes) {\n    throw new Error("\\u4E0B\\u8F7D\\u6587\\u4EF6\\u4F53\\u79EF\\u8D85\\u8FC7\\u5B89\\u5168\\u4E0A\\u9650");\n  }\n  return buf;\n}\nfunction isTimeoutError(err) {\n  const name = String(err?.name || "");\n  const msg = String(err?.message || "");\n  return name === "TimeoutError" || name === "AbortError" || /timeout|timed?\\s*out|aborted/i.test(msg);\n}\nfunction formatNetworkError(err, fallback = "\\u7F51\\u7EDC\\u8BF7\\u6C42\\u5931\\u8D25\\uFF0C\\u8BF7\\u68C0\\u67E5\\u7F51\\u7EDC\\u8FDE\\u63A5\\u540E\\u91CD\\u8BD5") {\n  if (isTimeoutError(err)) {\n    return `${fallback}\\uFF08\\u8BF7\\u6C42\\u8D85\\u65F6\\uFF0C\\u8BF7\\u68C0\\u67E5\\u7F51\\u7EDC\\u6216\\u4EE3\\u7406\\u8BBE\\u7F6E\\u540E\\u91CD\\u8BD5\\uFF0C\\u4E5F\\u53EF\\u70B9\\u51FB\\u300C\\u67E5\\u770B Release\\u300D\\u624B\\u52A8\\u4E0B\\u8F7D\\uFF09`;\n  }\n  const msg = String(err?.message || "").trim();\n  return msg || fallback;\n}\nvar sleep = (ms) => new Promise((resolve4) => {\n  const timer = setTimeout(resolve4, ms);\n  timer.unref?.();\n});\nasync function fetchWithRetry(fetcher, url, init = {}, { attempts = 2, timeoutMs = CHECK_TIMEOUT_MS, retryDelayMs = RETRY_DELAY_MS } = {}) {\n  let lastErr = null;\n  for (let i = 0; i < attempts; i++) {\n    try {\n      const res = await fetcher(url, {\n        ...init,\n        signal: AbortSignal.timeout(timeoutMs)\n      });\n      if (res && typeof res.status === "number" && res.status >= 500 && i < attempts - 1) {\n        if (retryDelayMs > 0) await sleep(retryDelayMs);\n        continue;\n      }\n      return res;\n    } catch (err) {\n      lastErr = err;\n      if (i < attempts - 1) {\n        if (retryDelayMs > 0) await sleep(retryDelayMs);\n        continue;\n      }\n    }\n  }\n  throw lastErr;\n}\nfunction createUpdateStore({\n  dataDir,\n  pluginDir,\n  currentVersion = "1.0.0",\n  offline = false,\n  releaseApiUrl = DEFAULT_RELEASE_API_URL,\n  fetcher = globalThis.fetch,\n  ttlMs = DEFAULT_CHECK_TTL_MS,\n  checkTimeoutMs = CHECK_TIMEOUT_MS,\n  downloadTimeoutMs = DOWNLOAD_TIMEOUT_MS,\n  retryDelayMs = RETRY_DELAY_MS,\n  platform = process.platform,\n  env = process.env,\n  home,\n  execPath\n} = {}) {\n  const cachePath = join6(dataDir, UPDATE_CACHE_FILE);\n  let inFlightCheck = null;\n  let inFlightApply = null;\n  let isChecking = false;\n  let isUpdating = false;\n  let appliedVersion = null;\n  let lastError = null;\n  let lastStatus = offline ? "offline" : "idle";\n  const readCache = () => {\n    try {\n      if (!existsSync6(cachePath)) return {};\n      const parsed = JSON.parse(readFileSync5(cachePath, "utf8"));\n      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};\n    } catch {\n      return {};\n    }\n  };\n  const writeCache = (record) => {\n    try {\n      atomicWriteJson(cachePath, record);\n    } catch {\n    }\n  };\n  const hasValidAsset = (cache3) => {\n    if (!cache3?.assetUrl || !isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl })) return false;\n    const hasShaAsset = Boolean(cache3.sha256AssetUrl && isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl }));\n    const hasDigest = Boolean(parseSha256Text(cache3.assetDigest));\n    return hasShaAsset || hasDigest;\n  };\n  const getState = () => {\n    const cache3 = readCache();\n    const latestVersion = parseSemver(cache3.latestVersion)?.normalized || null;\n    const normCurrent = parseSemver(currentVersion)?.normalized || String(currentVersion || "1.0.0");\n    const hasUpdate = Boolean(latestVersion && isNewerVersion(latestVersion, normCurrent) && latestVersion !== appliedVersion);\n    const dismissedVersion = typeof cache3.dismissedVersion === "string" && cache3.dismissedVersion ? cache3.dismissedVersion : null;\n    const isDismissed = Boolean(hasUpdate && dismissedVersion && latestVersion === dismissedVersion);\n    const targetInfo = inspectInstallTarget(pluginDir);\n    const hasAsset = hasValidAsset(cache3);\n    let cannotUpdateReason = null;\n    if (offline) cannotUpdateReason = "offline";\n    else if (!targetInfo.canSelfUpdate) cannotUpdateReason = targetInfo.reason;\n    else if (hasUpdate && !hasAsset) cannotUpdateReason = "missing-asset";\n    let status = lastStatus;\n    if (appliedVersion) status = "applied";\n    else if (isUpdating) status = "updating";\n    else if (isChecking) status = "checking";\n    else if (offline) status = "offline";\n    else if (lastError) status = "error";\n    else if (hasUpdate) status = "available";\n    else if (cache3.checkedAt) status = "up-to-date";\n    return {\n      currentVersion: normCurrent,\n      latestVersion,\n      hasUpdate,\n      dismissedVersion,\n      isDismissed,\n      releaseName: typeof cache3.releaseName === "string" && cache3.releaseName ? cache3.releaseName : null,\n      releaseNotes: truncateText(cache3.releaseNotes),\n      releaseUrl: typeof cache3.releaseUrl === "string" && cache3.releaseUrl ? cache3.releaseUrl : null,\n      publishedAt: typeof cache3.publishedAt === "string" && cache3.publishedAt ? cache3.publishedAt : null,\n      assetName: typeof cache3.assetName === "string" && cache3.assetName ? cache3.assetName : null,\n      assetSize: Number.isFinite(Number(cache3.assetSize)) ? Number(cache3.assetSize) : null,\n      hasAsset,\n      canSelfUpdate: targetInfo.canSelfUpdate,\n      cannotUpdateReason,\n      checkedAt: typeof cache3.checkedAt === "string" && cache3.checkedAt ? cache3.checkedAt : null,\n      status,\n      appliedVersion,\n      requiresRestart: Boolean(appliedVersion),\n      error: lastError\n    };\n  };\n  const isStale = () => {\n    const cache3 = readCache();\n    const checkedMs = Date.parse(cache3.checkedAt || "");\n    return !Number.isFinite(checkedMs) || Date.now() - checkedMs >= ttlMs;\n  };\n  const dismissVersion = (version) => {\n    const cache3 = readCache();\n    const normalized = typeof version === "string" && version.trim() ? parseSemver(version)?.normalized || version.trim() : null;\n    writeCache({ ...cache3, dismissedVersion: normalized });\n    return getState();\n  };\n  const check = async ({ force = false } = {}) => {\n    if (offline) {\n      lastStatus = "offline";\n      lastError = null;\n      return getState();\n    }\n    if (!force && !isStale()) {\n      return getState();\n    }\n    if (inFlightCheck) return inFlightCheck;\n    const run = (async () => {\n      isChecking = true;\n      lastError = null;\n      const prev = readCache();\n      try {\n        const headers = {\n          Accept: "application/vnd.github+json",\n          "User-Agent": `${PLUGIN_NAME}/${currentVersion}`,\n          "X-GitHub-Api-Version": "2022-11-28"\n        };\n        if (prev.etag && prev.latestVersion) {\n          headers["If-None-Match"] = prev.etag;\n        }\n        const res = await fetchWithRetry(fetcher, releaseApiUrl, { headers }, {\n          attempts: 2,\n          timeoutMs: checkTimeoutMs,\n          retryDelayMs\n        });\n        const checkedAt = (/* @__PURE__ */ new Date()).toISOString();\n        if (res.status === 304) {\n          writeCache({ ...prev, checkedAt });\n          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";\n          isChecking = false;\n          return getState();\n        }\n        if (res.status === 404) {\n          writeCache({\n            ...prev,\n            latestVersion: parseSemver(currentVersion)?.normalized || String(currentVersion),\n            releaseName: null,\n            releaseNotes: "",\n            releaseUrl: null,\n            publishedAt: null,\n            assetName: null,\n            assetUrl: null,\n            assetSize: null,\n            sha256AssetUrl: null,\n            assetDigest: null,\n            etag: null,\n            checkedAt\n          });\n          lastStatus = "up-to-date";\n          isChecking = false;\n          return getState();\n        }\n        if (res.status === 403 || res.status === 429) {\n          lastError = "GitHub API \\u8BF7\\u6C42\\u9891\\u7387\\u53D7\\u9650\\uFF0C\\u8BF7\\u7A0D\\u540E\\u518D\\u8BD5";\n          lastStatus = "error";\n          throw new Error(lastError);\n        }\n        if (!res.ok) {\n          lastError = `\\u68C0\\u67E5\\u66F4\\u65B0\\u5931\\u8D25\\uFF08HTTP ${res.status}\\uFF09`;\n          lastStatus = "error";\n          throw new Error(lastError);\n        }\n        const data = typeof res.text === "function" ? JSON.parse(await res.text()) : await res.json();\n        if (data?.draft || data?.prerelease) {\n          writeCache({\n            ...prev,\n            checkedAt,\n            etag: res.headers?.get?.("etag") || prev.etag || null\n          });\n          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";\n          isChecking = false;\n          return getState();\n        }\n        const parsedTag = parseSemver(data?.tag_name || "");\n        if (!parsedTag) {\n          lastError = "\\u8FDC\\u7AEF Release \\u7248\\u672C\\u53F7\\u683C\\u5F0F\\u65E0\\u6548";\n          lastStatus = "error";\n          throw new Error(lastError);\n        }\n        const assets = selectReleaseAssets(data?.assets);\n        const etag = res.headers?.get?.("etag") || null;\n        writeCache({\n          ...prev,\n          latestVersion: parsedTag.normalized,\n          releaseName: typeof data?.name === "string" && data.name.trim() ? data.name.trim() : `v${parsedTag.normalized}`,\n          releaseNotes: truncateText(data?.body || ""),\n          releaseUrl: typeof data?.html_url === "string" ? data.html_url : null,\n          publishedAt: typeof data?.published_at === "string" ? data.published_at : null,\n          assetName: assets.assetName,\n          assetUrl: assets.assetUrl,\n          assetSize: assets.assetSize,\n          sha256AssetUrl: assets.sha256AssetUrl,\n          assetDigest: assets.assetDigest,\n          etag,\n          checkedAt\n        });\n        lastStatus = isNewerVersion(parsedTag.normalized, currentVersion) ? "available" : "up-to-date";\n        isChecking = false;\n        return getState();\n      } catch (err) {\n        if (!lastError) {\n          lastError = formatNetworkError(err, "\\u68C0\\u67E5\\u66F4\\u65B0\\u5931\\u8D25\\uFF0C\\u8BF7\\u68C0\\u67E5\\u7F51\\u7EDC\\u8FDE\\u63A5");\n        }\n        lastStatus = "error";\n        throw new Error(lastError);\n      } finally {\n        isChecking = false;\n        if (inFlightCheck === run) inFlightCheck = null;\n      }\n    })();\n    inFlightCheck = run;\n    return run;\n  };\n  const checkSafe = (opts) => check(opts).catch(() => getState());\n  const applyUpdate = async ({ expectedVersion, onBeforeWrite } = {}) => {\n    if (inFlightApply) return inFlightApply;\n    const normExpected = expectedVersion ? parseSemver(expectedVersion)?.normalized || expectedVersion : null;\n    if (appliedVersion && (!normExpected || normExpected === appliedVersion)) {\n      return getState();\n    }\n    const run = (async () => {\n      isUpdating = true;\n      lastError = null;\n      let tempRoot = null;\n      try {\n        if (offline) {\n          throw new Error("\\u5F53\\u524D\\u5904\\u4E8E\\u79BB\\u7EBF\\u6A21\\u5F0F\\uFF0C\\u65E0\\u6CD5\\u4E0B\\u8F7D\\u66F4\\u65B0");\n        }\n        const targetInfo = inspectInstallTarget(pluginDir);\n        if (!targetInfo.canSelfUpdate) {\n          throw new Error(targetInfo.reason === "dev-repo" ? "\\u5F53\\u524D\\u8FD0\\u884C\\u4E8E\\u6E90\\u7801\\u5F00\\u53D1\\u76EE\\u5F55\\uFF0C\\u8BF7\\u4F7F\\u7528 git pull \\u66F4\\u65B0" : "\\u5F53\\u524D\\u63D2\\u4EF6\\u76EE\\u5F55\\u7F3A\\u5C11\\u5B89\\u88C5\\u6E05\\u5355\\uFF0C\\u8BF7\\u624B\\u52A8\\u4E0B\\u8F7D Release \\u5305\\u66F4\\u65B0");\n        }\n        const cache3 = readCache();\n        const state = getState();\n        if (!state.hasUpdate || !state.latestVersion) {\n          throw new Error("\\u5F53\\u524D\\u6CA1\\u6709\\u53EF\\u5B89\\u88C5\\u7684\\u65B0\\u7248\\u672C");\n        }\n        if (normExpected && state.latestVersion !== normExpected) {\n          throw new Error(`\\u76EE\\u6807\\u7248\\u672C\\u5DF2\\u53D8\\u5316\\uFF08\\u671F\\u671B v${normExpected}\\uFF0C\\u5F53\\u524D\\u6700\\u65B0 v${state.latestVersion}\\uFF09`);\n        }\n        if (!state.hasAsset || !cache3.assetUrl) {\n          throw new Error("\\u8BE5 Release \\u7F3A\\u5C11\\u5B89\\u88C5\\u5305\\u6216 SHA-256 \\u6821\\u9A8C\\u4FE1\\u606F");\n        }\n        if (!isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl })) {\n          throw new Error("\\u66F4\\u65B0\\u5305\\u4E0B\\u8F7D\\u5730\\u5740\\u4E0D\\u5728\\u53D7\\u4FE1\\u4EFB\\u7684\\u57DF\\u540D\\u767D\\u540D\\u5355\\u5185");\n        }\n        let zipRes;\n        try {\n          zipRes = await fetchWithRetry(fetcher, cache3.assetUrl, {\n            headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` }\n          }, {\n            attempts: 2,\n            timeoutMs: downloadTimeoutMs,\n            retryDelayMs\n          });\n        } catch (err) {\n          throw new Error(formatNetworkError(err, "\\u4E0B\\u8F7D\\u66F4\\u65B0\\u5305\\u5931\\u8D25"));\n        }\n        if (!zipRes.ok) {\n          throw new Error(`\\u4E0B\\u8F7D\\u66F4\\u65B0\\u5305\\u5931\\u8D25\\uFF08HTTP ${zipRes.status}\\uFF09`);\n        }\n        if (zipRes.url && !isAllowedDownloadUrl(zipRes.url, { releaseApiUrl })) {\n          throw new Error("\\u66F4\\u65B0\\u5305\\u91CD\\u5B9A\\u5411\\u76EE\\u6807\\u4E0D\\u5728\\u53D7\\u4FE1\\u4EFB\\u7684\\u57DF\\u540D\\u767D\\u540D\\u5355\\u5185");\n        }\n        const zipBuffer = await readResponseBufferWithLimit(zipRes, MAX_DOWNLOAD_BYTES);\n        const shaFromDigest = parseSha256Text(cache3.assetDigest);\n        let shaFromAsset = null;\n        if (cache3.sha256AssetUrl) {\n          if (!isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl })) {\n            throw new Error("\\u6821\\u9A8C\\u6587\\u4EF6\\u4E0B\\u8F7D\\u5730\\u5740\\u4E0D\\u5728\\u53D7\\u4FE1\\u4EFB\\u7684\\u57DF\\u540D\\u767D\\u540D\\u5355\\u5185");\n          }\n          try {\n            const shaRes = await fetchWithRetry(fetcher, cache3.sha256AssetUrl, {\n              headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` }\n            }, {\n              attempts: 2,\n              timeoutMs: checkTimeoutMs,\n              retryDelayMs\n            });\n            if (!shaRes.ok) {\n              if (!shaFromDigest) {\n                throw new Error(`\\u4E0B\\u8F7D\\u6821\\u9A8C\\u6587\\u4EF6\\u5931\\u8D25\\uFF08HTTP ${shaRes.status}\\uFF09`);\n              }\n            } else {\n              if (shaRes.url && !isAllowedDownloadUrl(shaRes.url, { releaseApiUrl })) {\n                throw new Error("\\u6821\\u9A8C\\u6587\\u4EF6\\u91CD\\u5B9A\\u5411\\u76EE\\u6807\\u4E0D\\u5728\\u53D7\\u4FE1\\u4EFB\\u7684\\u57DF\\u540D\\u767D\\u540D\\u5355\\u5185");\n              }\n              const shaBuf = await readResponseBufferWithLimit(shaRes, MAX_SHA_FILE_BYTES);\n              shaFromAsset = parseSha256Text(shaBuf.toString("utf8"));\n              if (!shaFromAsset && !shaFromDigest) {\n                throw new Error("\\u6821\\u9A8C\\u6587\\u4EF6\\u5185\\u5BB9\\u683C\\u5F0F\\u65E0\\u6548");\n              }\n            }\n          } catch (err) {\n            if (!shaFromDigest) {\n              throw new Error(formatNetworkError(err, "\\u4E0B\\u8F7D\\u6821\\u9A8C\\u6587\\u4EF6\\u5931\\u8D25"));\n            }\n          }\n        }\n        if (shaFromAsset && shaFromDigest && shaFromAsset !== shaFromDigest) {\n          throw new Error("Release \\u6821\\u9A8C\\u6587\\u4EF6\\u4E0E GitHub \\u6458\\u8981\\u4E0D\\u4E00\\u81F4\\uFF0C\\u5DF2\\u4E2D\\u6B62\\u66F4\\u65B0");\n        }\n        const expectedSha = shaFromAsset || shaFromDigest;\n        if (!expectedSha) {\n          throw new Error("\\u7F3A\\u5C11\\u6709\\u6548\\u7684 SHA-256 \\u6821\\u9A8C\\u6458\\u8981\\uFF0C\\u5DF2\\u4E2D\\u6B62\\u66F4\\u65B0");\n        }\n        const actualSha = sha256Hex(zipBuffer);\n        if (actualSha !== expectedSha) {\n          throw new Error("\\u66F4\\u65B0\\u5305 SHA-256 \\u6821\\u9A8C\\u4E0D\\u5339\\u914D\\uFF0C\\u5DF2\\u4E2D\\u6B62\\u66F4\\u65B0");\n        }\n        tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-update-"));\n        const extractedRoot = extractZipBuffer(zipBuffer, tempRoot);\n        const extractedManifest = JSON.parse(readFileSync5(join6(extractedRoot, "plugin.json"), "utf8"));\n        if (extractedManifest?.name !== PLUGIN_NAME) {\n          throw new Error("\\u66F4\\u65B0\\u5305\\u63D2\\u4EF6\\u540D\\u79F0\\u4E0D\\u5339\\u914D");\n        }\n        const extractedVersion = parseSemver(extractedManifest?.version || "")?.normalized;\n        if (!extractedVersion || extractedVersion !== state.latestVersion) {\n          throw new Error(`\\u66F4\\u65B0\\u5305\\u7248\\u672C\\u4E0D\\u5339\\u914D\\uFF08\\u671F\\u671B v${state.latestVersion}\\uFF0C\\u5B9E\\u9645 ${extractedManifest?.version || "unknown"}\\uFF09`);\n        }\n        if (typeof onBeforeWrite === "function") {\n          onBeforeWrite();\n        }\n        let activeInstallPlugin = installPlugin;\n        const extractedInstallerPath = join6(extractedRoot, "lib", "installer.mjs");\n        if (existsSync6(extractedInstallerPath)) {\n          try {\n            const mod = await import(`${pathToFileURL(extractedInstallerPath).href}?t=${Date.now()}`);\n            if (typeof mod?.installPlugin === "function") {\n              activeInstallPlugin = mod.installPlugin;\n            }\n          } catch {\n          }\n        }\n        activeInstallPlugin({\n          source: extractedRoot,\n          targetDir: pluginDir,\n          ...home ? { home } : {},\n          platform,\n          env,\n          ...execPath ? { execPath } : {}\n        });\n        appliedVersion = state.latestVersion;\n        lastStatus = "applied";\n        lastError = null;\n        isUpdating = false;\n        return getState();\n      } catch (err) {\n        lastError = err?.message || "\\u66F4\\u65B0\\u5931\\u8D25";\n        lastStatus = "error";\n        throw err;\n      } finally {\n        isUpdating = false;\n        if (tempRoot) {\n          try {\n            rmSync2(tempRoot, { recursive: true, force: true });\n          } catch {\n          }\n        }\n        if (inFlightApply === run) inFlightApply = null;\n      }\n    })();\n    inFlightApply = run;\n    return run;\n  };\n  return {\n    getState,\n    isStale,\n    dismissVersion,\n    check,\n    checkSafe,\n    applyUpdate\n  };\n}\n\n// src/server-core.mjs\nvar HOST_LOCALE_FILE = "host-locale.json";\nvar FALLBACK_VERSION = true ? "1.2.0" : "1.0.0";\nfunction normalizeLocale(value) {\n  if (typeof value !== "string") return null;\n  const trimmed = value.trim();\n  if (!trimmed) return null;\n  return /^zh(?:[-_]|$)/i.test(trimmed) ? "zh" : "en";\n}\nfunction titleForLanguage(lang) {\n  return lang === "zh" ? "\\u7528\\u91CF\\u7EDF\\u8BA1" : "Usage";\n}\nfunction detectSystemLanguage(env = process.env) {\n  for (const key of ["LC_ALL", "LC_MESSAGES", "LANG"]) {\n    const raw = typeof env?.[key] === "string" ? env[key].trim() : "";\n    if (!raw || /^(?:C|POSIX)(?:\\.|$)/i.test(raw)) continue;\n    const detected = normalizeLocale(raw);\n    if (detected) return detected;\n  }\n  const fallback = Intl.DateTimeFormat().resolvedOptions().locale || "en";\n  return normalizeLocale(fallback) || "en";\n}\nfunction createHostLocaleStore(directory) {\n  const filePath = join7(directory, HOST_LOCALE_FILE);\n  return {\n    get() {\n      try {\n        if (!existsSync7(filePath)) return null;\n        const parsed = JSON.parse(readFileSync6(filePath, "utf8"));\n        return normalizeLocale(parsed?.lang);\n      } catch {\n        return null;\n      }\n    },\n    set(lang) {\n      const normalized = normalizeLocale(lang) || "en";\n      if (this.get() === normalized && existsSync7(filePath)) return normalized;\n      atomicWriteJson(filePath, { lang: normalized });\n      return normalized;\n    }\n  };\n}\nfunction readPluginVersion(dir) {\n  try {\n    const manifestPath = join7(dir, "plugin.json");\n    if (!existsSync7(manifestPath)) return FALLBACK_VERSION;\n    const parsed = JSON.parse(readFileSync6(manifestPath, "utf8"));\n    const ver = typeof parsed?.version === "string" ? parsed.version.trim() : "";\n    return ver || FALLBACK_VERSION;\n  } catch {\n    return FALLBACK_VERSION;\n  }\n}\nfunction serializeInlineJson(value) {\n  return JSON.stringify(value).replaceAll("<", "\\\\u003c").replaceAll(">", "\\\\u003e").replaceAll("&", "\\\\u0026").replaceAll("\\u2028", "\\\\u2028").replaceAll("\\u2029", "\\\\u2029");\n}\nvar delay = (ms) => new Promise((res) => {\n  const timer = setTimeout(res, ms);\n  timer.unref?.();\n});\nfunction createServerCore({\n  appDataDir,\n  dataDir,\n  pluginDir,\n  htmlPath,\n  releaseApiUrl = "",\n  offline = false,\n  skipBootNetwork = false\n} = {}) {\n  const version = readPluginVersion(pluginDir);\n  const prefsStore = createPreferencesStore(dataDir);\n  const pricingStore = createPricingStore(dataDir);\n  const fxStore = createExchangeRateStore(dataDir);\n  const localeStore = createHostLocaleStore(dataDir);\n  const updateStore = createUpdateStore({\n    dataDir,\n    pluginDir,\n    currentVersion: version,\n    offline,\n    ...releaseApiUrl ? { releaseApiUrl } : {}\n  });\n  let currentLang = localeStore.get() || detectSystemLanguage();\n  let cachedHtmlTemplate = null;\n  let htmlTemplatePinned = false;\n  let bootPricingPromise = null;\n  if (!offline && !skipBootNetwork) {\n    bootPricingPromise = pricingStore.refreshSafe({ force: true });\n    bootPricingPromise.finally(() => {\n      bootPricingPromise = null;\n    });\n    void updateStore.checkSafe({ force: false });\n  }\n  function pinHtmlTemplate() {\n    try {\n      readHtmlTemplate();\n    } catch {\n    }\n    htmlTemplatePinned = true;\n  }\n  function readHtmlTemplate() {\n    if (htmlTemplatePinned && cachedHtmlTemplate) {\n      return cachedHtmlTemplate.text;\n    }\n    let stamp = "";\n    try {\n      const st = statSync3(htmlPath);\n      stamp = `${st.mtimeMs}:${st.size}`;\n    } catch {\n    }\n    if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {\n      return cachedHtmlTemplate.text;\n    }\n    const text = readFileSync6(htmlPath, "utf8");\n    cachedHtmlTemplate = { path: htmlPath, stamp, text };\n    return text;\n  }\n  function renderAppHtml() {\n    const title = titleForLanguage(currentLang);\n    let html = readHtmlTemplate().replace("<title>Usage</title>", () => `<title>${title}</title>`).replace(\'<h1 id="us-title">Usage</h1>\', () => `<h1 id="us-title">${title}</h1>`);\n    if (html.includes("/*__INITIAL_BOOTSTRAP__*/null")) {\n      let bootstrapJson = "null";\n      try {\n        const payload = buildOverviewPayload({\n          appDataDir,\n          dataDir,\n          pricingStore,\n          fxStore,\n          prefsStore,\n          query: {}\n        });\n        payload.update = updateStore.getState();\n        bootstrapJson = serializeInlineJson(payload);\n      } catch {\n      }\n      html = html.replace("/*__INITIAL_BOOTSTRAP__*/null", () => bootstrapJson);\n    }\n    return html;\n  }\n  async function handleOverviewQuery(args = {}, { isApp = false } = {}) {\n    const input = args && typeof args === "object" ? args : {};\n    if (isApp && input.persist) {\n      prefsStore.set({\n        range: input.range,\n        currency: input.currency,\n        tokenUnit: input.tokenUnit,\n        pricingMode: input.pricingMode\n      });\n    }\n    if (!offline) {\n      if (input.force === true) {\n        await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4e3)]);\n      } else if (!bootPricingPromise && pricingStore.isStale()) {\n        void pricingStore.refreshSafe({ force: false });\n      }\n    }\n    const effectiveCurrency = input.currency || prefsStore.get().currency;\n    if (!offline && (effectiveCurrency === "CNY" || input.refreshFx)) {\n      if (input.refreshFx === true) {\n        await fxStore.refresh({ force: true }).catch(() => {\n        });\n      } else if (fxStore.isStale()) {\n        void fxStore.refresh({ force: false }).catch(() => {\n        });\n      }\n    }\n    if (!offline && updateStore.isStale()) {\n      void updateStore.checkSafe({ force: false });\n    }\n    const payload = buildOverviewPayload({\n      appDataDir,\n      dataDir,\n      pricingStore,\n      fxStore,\n      prefsStore,\n      query: input\n    });\n    payload.update = updateStore.getState();\n    return {\n      content: [{ type: "text", text: formatOverviewTextSummary(payload) }],\n      structuredContent: payload\n    };\n  }\n  function syncLocale(locale) {\n    const nextLang = normalizeLocale(locale) || "en";\n    try {\n      localeStore.set(nextLang);\n    } catch {\n    }\n    const updated = nextLang !== currentLang;\n    if (updated) currentLang = nextLang;\n    const title = titleForLanguage(currentLang);\n    return { lang: currentLang, title, updated };\n  }\n  async function checkUpdate(args = {}) {\n    const input = args && typeof args === "object" ? args : {};\n    const state = input.dismissVersion !== void 0 ? updateStore.dismissVersion(input.dismissVersion) : await updateStore.checkSafe({ force: input.force === true });\n    const summary = state.requiresRestart ? `\\u5DF2\\u66F4\\u65B0\\u81F3 v${state.appliedVersion}\\uFF0C\\u8BF7\\u91CD\\u8F7D\\u63D2\\u4EF6\\u6216\\u91CD\\u542F Antigravity \\u751F\\u6548` : state.hasUpdate ? `\\u53D1\\u73B0\\u65B0\\u7248\\u672C v${state.latestVersion}` : state.status === "offline" ? "\\u79BB\\u7EBF\\u6A21\\u5F0F\\uFF0C\\u672A\\u68C0\\u67E5\\u66F4\\u65B0" : state.error || `\\u5F53\\u524D\\u5DF2\\u662F\\u6700\\u65B0\\u7248\\u672C v${state.currentVersion}`;\n    return {\n      content: [{ type: "text", text: summary }],\n      structuredContent: state\n    };\n  }\n  async function applyUpdate(args = {}, { onBeforeWrite } = {}) {\n    return updateStore.applyUpdate({\n      expectedVersion: args?.version,\n      onBeforeWrite: typeof onBeforeWrite === "function" ? onBeforeWrite : pinHtmlTemplate\n    });\n  }\n  function warmup() {\n    try {\n      usageDashboard(appDataDir, { cacheDir: dataDir });\n    } catch {\n    }\n  }\n  return {\n    version,\n    getLanguage: () => currentLang,\n    getTitle: () => titleForLanguage(currentLang),\n    getUpdateState: () => updateStore.getState(),\n    handleOverviewQuery,\n    syncLocale,\n    checkUpdate,\n    applyUpdate,\n    renderAppHtml,\n    pinHtmlTemplate,\n    warmup\n  };\n}\nexport {\n  createServerCore\n};\n' : void 0
+  });
 } catch {
 }
-var htmlPath = resolve4(
-  cleanPathArg(cli.htmlPath) || cleanPathArg(process.env.USAGE_STATS_APP_HTML) || join7(scriptDir, "usage-app.html")
-);
-var prefsStore = createPreferencesStore(dataDir);
-var pricingStore = createPricingStore(dataDir);
-var fxStore = createExchangeRateStore(dataDir);
-var localeStore = createHostLocaleStore(dataDir);
-var updateStore = createUpdateStore({
-  dataDir,
-  pluginDir,
-  currentVersion: runningVersion,
-  offline,
-  ...releaseApiUrl ? { releaseApiUrl } : {}
-});
-var currentLang = localeStore.get() || detectSystemLanguage();
-var initialTitle = titleForLanguage(currentLang);
-var delay = (ms) => new Promise((res) => {
-  const timer = setTimeout(res, ms);
-  timer.unref?.();
-});
-var bootPricingPromise = null;
-if (!offline) {
-  bootPricingPromise = pricingStore.refreshSafe({ force: true });
-  bootPricingPromise.finally(() => {
-    bootPricingPromise = null;
+var coreSeq = 0;
+async function loadCore({ skipBootNetwork = false } = {}) {
+  const url2 = `${pathToFileURL(coreModulePath).href}?v=${++coreSeq}`;
+  const mod = await import(url2);
+  if (typeof mod?.createServerCore !== "function") {
+    throw new Error("server-core.mjs missing createServerCore export");
+  }
+  return mod.createServerCore({
+    appDataDir,
+    dataDir,
+    pluginDir,
+    htmlPath,
+    releaseApiUrl,
+    offline,
+    skipBootNetwork
   });
-  void updateStore.checkSafe({ force: false });
 }
+var activeCore = await loadCore();
+var initialTitle = activeCore.getTitle();
 var rangeSchema = external_exports.enum(RANGE_PRESETS).optional();
 var currencySchema = external_exports.enum(CURRENCIES).optional();
 var tokenUnitSchema = external_exports.enum(TOKEN_UNITS).optional();
@@ -39732,53 +37040,9 @@ var appQueryInputSchema = {
   persist: external_exports.boolean().optional().describe("\u662F\u5426\u4FDD\u5B58\u5F53\u524D\u504F\u597D\u8BBE\u7F6E"),
   refreshFx: external_exports.boolean().optional().describe("\u662F\u5426\u5F3A\u5236\u5237\u65B0\u7F8E\u5143\u5151\u4EBA\u6C11\u5E01\u6C47\u7387")
 };
-async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
-  const input2 = args && typeof args === "object" ? args : {};
-  if (isApp && input2.persist) {
-    prefsStore.set({
-      range: input2.range,
-      currency: input2.currency,
-      tokenUnit: input2.tokenUnit,
-      pricingMode: input2.pricingMode
-    });
-  }
-  if (!offline) {
-    if (input2.force === true) {
-      await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4e3)]);
-    } else if (!bootPricingPromise && pricingStore.isStale()) {
-      void pricingStore.refreshSafe({ force: false });
-    }
-  }
-  const effectiveCurrency = input2.currency || prefsStore.get().currency;
-  if (!offline && (effectiveCurrency === "CNY" || input2.refreshFx)) {
-    if (input2.refreshFx === true) {
-      await fxStore.refresh({ force: true }).catch(() => {
-      });
-    } else if (fxStore.isStale()) {
-      void fxStore.refresh({ force: false }).catch(() => {
-      });
-    }
-  }
-  if (!offline && updateStore.isStale()) {
-    void updateStore.checkSafe({ force: false });
-  }
-  const payload = buildOverviewPayload({
-    appDataDir,
-    dataDir,
-    pricingStore,
-    fxStore,
-    prefsStore,
-    query: input2
-  });
-  payload.update = updateStore.getState();
-  return {
-    content: [{ type: "text", text: formatOverviewTextSummary(payload) }],
-    structuredContent: payload
-  };
-}
 var server = new McpServer({
   name: SERVER_NAME,
-  version: runningVersion
+  version: activeCore.version
 });
 var openTool = j(
   server,
@@ -39789,7 +37053,7 @@ var openTool = j(
     inputSchema: overviewInputSchema,
     _meta: buildOpenToolMeta(initialTitle)
   },
-  async (args) => handleOverviewQuery(args, { isApp: false })
+  async (args) => activeCore.handleOverviewQuery(args, { isApp: false })
 );
 j(
   server,
@@ -39805,21 +37069,13 @@ j(
     }
   },
   async (args) => {
-    const nextLang = normalizeLocale(args?.locale) || "en";
-    try {
-      localeStore.set(nextLang);
-    } catch {
+    const res = activeCore.syncLocale(args?.locale);
+    if (res.updated) {
+      openTool.update({ title: res.title, _meta: buildOpenToolMeta(res.title) });
     }
-    const updated = nextLang !== currentLang;
-    if (updated) {
-      currentLang = nextLang;
-      const nextTitle = titleForLanguage(currentLang);
-      openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
-    }
-    const title = titleForLanguage(currentLang);
     return {
-      content: [{ type: "text", text: title }],
-      structuredContent: { lang: currentLang, title, updated }
+      content: [{ type: "text", text: res.title }],
+      structuredContent: res
     };
   }
 );
@@ -39834,7 +37090,7 @@ j(
       ui: { visibility: ["app"] }
     }
   },
-  async (args) => handleOverviewQuery(args, { isApp: true })
+  async (args) => activeCore.handleOverviewQuery(args, { isApp: true })
 );
 j(
   server,
@@ -39850,15 +37106,7 @@ j(
       ui: { visibility: ["app"] }
     }
   },
-  async (args) => {
-    const input2 = args && typeof args === "object" ? args : {};
-    const state = input2.dismissVersion !== void 0 ? updateStore.dismissVersion(input2.dismissVersion) : await updateStore.checkSafe({ force: input2.force === true });
-    const summary = state.requiresRestart ? `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u5237\u65B0 MCP \u6216\u91CD\u542F Antigravity \u751F\u6548` : state.hasUpdate ? `\u53D1\u73B0\u65B0\u7248\u672C v${state.latestVersion}` : state.status === "offline" ? "\u79BB\u7EBF\u6A21\u5F0F\uFF0C\u672A\u68C0\u67E5\u66F4\u65B0" : state.error || `\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C v${state.currentVersion}`;
-    return {
-      content: [{ type: "text", text: summary }],
-      structuredContent: state
-    };
-  }
+  async (args) => activeCore.checkUpdate(args)
 );
 j(
   server,
@@ -39874,75 +37122,55 @@ j(
     }
   },
   async (args) => {
+    const prevHooks = readOptionalFile(join5(pluginDir, "hooks.json"));
+    const prevMcp = readOptionalFile(join5(pluginDir, "mcp_config.json"));
     try {
-      const state = await updateStore.applyUpdate({
-        expectedVersion: args?.version,
-        onBeforeWrite: pinHtmlTemplate
+      const state = await activeCore.applyUpdate(args, {
+        onBeforeWrite: () => activeCore.pinHtmlTemplate()
       });
-      return {
-        content: [{ type: "text", text: `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u5728 MCP Servers \u8BBE\u7F6E\u4E2D\u5237\u65B0 agy-usage-stats_usage-stats \u6216\u91CD\u542F Antigravity \u4EE5\u751F\u6548\u3002` }],
-        structuredContent: state
-      };
+      const nextHooks = readOptionalFile(join5(pluginDir, "hooks.json"));
+      const nextMcp = readOptionalFile(join5(pluginDir, "mcp_config.json"));
+      const manifestChanged = prevHooks !== nextHooks || prevMcp !== nextMcp;
+      try {
+        const nextCore = await loadCore({ skipBootNetwork: true });
+        activeCore = nextCore;
+        const nextTitle = nextCore.getTitle();
+        openTool.update({ title: nextTitle, _meta: buildOpenToolMeta(nextTitle) });
+        const appliedVersion = state.appliedVersion || nextCore.version;
+        const hotState = {
+          ...nextCore.getUpdateState(),
+          status: "applied",
+          appliedVersion,
+          currentVersion: appliedVersion,
+          hasUpdate: false,
+          hotReloaded: true,
+          requiresRestart: manifestChanged
+        };
+        const msg = manifestChanged ? `\u5DF2\u66F4\u65B0\u81F3 v${appliedVersion}\u3002\u68C0\u6D4B\u5230\u63D2\u4EF6\u914D\u7F6E\u6709\u53D8\u66F4\uFF0C\u8BF7\u5728\u5DE6\u4FA7\u300C\u63D2\u4EF6\u300D\u9875\u5173\u95ED\u5E76\u91CD\u65B0\u5F00\u542F Usage\uFF08\u6216\u91CD\u542F Antigravity\uFF09\u4EE5\u52A0\u8F7D\u65B0\u914D\u7F6E\u3002` : `\u5DF2\u66F4\u65B0\u81F3 v${appliedVersion} \u5E76\u5373\u65F6\u751F\u6548\uFF0C\u91CD\u65B0\u6253\u5F00\u300C\u7528\u91CF\u7EDF\u8BA1\u300D\u5373\u53EF\u52A0\u8F7D\u6700\u65B0\u754C\u9762\uFF0C\u65E0\u9700\u91CD\u542F Antigravity\u3002`;
+        return {
+          content: [{ type: "text", text: msg }],
+          structuredContent: hotState
+        };
+      } catch {
+        const fallbackState = {
+          ...state,
+          hotReloaded: false,
+          requiresRestart: true
+        };
+        return {
+          content: [{ type: "text", text: `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u5728\u5DE6\u4FA7\u300C\u63D2\u4EF6\u300D\u9875\u5173\u95ED\u5E76\u91CD\u65B0\u5F00\u542F Usage\uFF0C\u6216\u91CD\u542F Antigravity \u4EE5\u751F\u6548\u3002` }],
+          structuredContent: fallbackState
+        };
+      }
     } catch (err) {
       return {
         isError: true,
         content: [{ type: "text", text: err?.message || "\u66F4\u65B0\u5931\u8D25" }],
-        structuredContent: updateStore.getState()
+        structuredContent: activeCore.getUpdateState()
       };
     }
   }
 );
-var cachedHtmlTemplate = null;
-var htmlTemplatePinned = false;
-function pinHtmlTemplate() {
-  try {
-    readHtmlTemplate();
-  } catch {
-  }
-  htmlTemplatePinned = true;
-}
-function readHtmlTemplate() {
-  if (htmlTemplatePinned && cachedHtmlTemplate) {
-    return cachedHtmlTemplate.text;
-  }
-  let stamp = "";
-  try {
-    const st = statSync3(htmlPath);
-    stamp = `${st.mtimeMs}:${st.size}`;
-  } catch {
-  }
-  if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {
-    return cachedHtmlTemplate.text;
-  }
-  const text = readFileSync6(htmlPath, "utf8");
-  cachedHtmlTemplate = { path: htmlPath, stamp, text };
-  return text;
-}
-function serializeInlineJson(value) {
-  return JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
-}
-function renderAppHtml() {
-  const title = titleForLanguage(currentLang);
-  let html = readHtmlTemplate().replace("<title>Usage</title>", () => `<title>${title}</title>`).replace('<h1 id="us-title">Usage</h1>', () => `<h1 id="us-title">${title}</h1>`);
-  if (html.includes("/*__INITIAL_BOOTSTRAP__*/null")) {
-    let bootstrapJson = "null";
-    try {
-      const payload = buildOverviewPayload({
-        appDataDir,
-        dataDir,
-        pricingStore,
-        fxStore,
-        prefsStore,
-        query: {}
-      });
-      payload.update = updateStore.getState();
-      bootstrapJson = serializeInlineJson(payload);
-    } catch {
-    }
-    html = html.replace("/*__INITIAL_BOOTSTRAP__*/null", () => bootstrapJson);
-  }
-  return html;
-}
 G(
   server,
   "\u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\u754C\u9762",
@@ -39954,7 +37182,7 @@ G(
     }
   },
   async () => {
-    const html = renderAppHtml();
+    const html = activeCore.renderAppHtml();
     return {
       contents: [
         {
@@ -39972,9 +37200,6 @@ G(
 var transport = new StdioServerTransport();
 await server.connect(transport);
 var warmupTimer = setTimeout(() => {
-  try {
-    usageDashboard(appDataDir, { cacheDir: dataDir });
-  } catch {
-  }
+  activeCore.warmup();
 }, 0);
 warmupTimer.unref?.();

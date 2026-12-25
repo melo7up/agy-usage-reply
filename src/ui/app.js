@@ -19,7 +19,8 @@ const uiState = {
   update: null,
   updatePanelOpen: false,
   updateBusy: false,
-  updateChecking: false
+  updateChecking: false,
+  hotReloadNotice: null
 };
 
 const RANGE_OPTIONS = [
@@ -51,6 +52,7 @@ const dateEndEl = document.getElementById('us-date-end');
 const rangeSummaryEl = document.getElementById('us-range-summary');
 const updatedAtEl = document.getElementById('us-updated-at');
 const updateBtnEl = document.getElementById('us-update-btn');
+const updateDotEl = document.getElementById('us-update-dot');
 const updateBtnLabelEl = document.getElementById('us-update-btn-label');
 const updateBannerEl = document.getElementById('us-update-banner');
 const updatePanelEl = document.getElementById('us-update-panel');
@@ -782,22 +784,41 @@ function updateReasonText(reason) {
 
 function renderUpdateUi() {
   const upd = uiState.update;
+  const notice = uiState.hotReloadNotice;
+  const effectiveVersion = notice?.version || upd?.appliedVersion || upd?.currentVersion || PLUGIN_VERSION;
   const currentVersion = upd?.currentVersion || PLUGIN_VERSION;
+  const hasVisibleUpdate = Boolean(upd?.hasUpdate && !upd.isDismissed && !upd.requiresRestart && !notice);
   if (versionBtnEl) {
-    versionBtnEl.textContent = `v${currentVersion}`;
+    versionBtnEl.textContent = `v${effectiveVersion}`;
   }
 
   if (updateBannerEl) {
-    if (upd?.requiresRestart && upd.appliedVersion) {
+    if (notice?.requiresRestart) {
+      updateBannerEl.hidden = false;
+      updateBannerEl.replaceChildren(
+        el('span', {}, [
+          el('strong', {}, `已更新至 v${notice.version}`),
+          '：检测到插件配置有变更，请在左侧「插件」页关闭并重新开启 ',
+          el('strong', {}, 'Usage'),
+          '，或重启 Antigravity 以加载新配置。'
+        ])
+      );
+    } else if (notice?.hotReloaded) {
+      updateBannerEl.hidden = false;
+      updateBannerEl.replaceChildren(
+        el('span', {}, [
+          el('strong', {}, `已更新至 v${notice.version} 并即时生效`),
+          '：核心与数据已热重载，重新打开「用量统计」即可加载最新界面，无需重启 Antigravity。'
+        ])
+      );
+    } else if (upd?.requiresRestart && upd.appliedVersion) {
       updateBannerEl.hidden = false;
       updateBannerEl.replaceChildren(
         el('span', {}, [
           el('strong', {}, `已更新至 v${upd.appliedVersion}`),
-          '：请在 Antigravity 的 ',
-          el('strong', {}, 'MCP Servers'),
-          ' 设置中刷新 ',
-          el('code', {}, 'agy-usage-stats_usage-stats'),
-          '，或重启 Antigravity 以生效。'
+          '：请在左侧「插件」页关闭并重新开启 ',
+          el('strong', {}, 'Usage'),
+          '，或重启 Antigravity 以加载新增插件能力。'
         ])
       );
     } else {
@@ -807,11 +828,25 @@ function renderUpdateUi() {
   }
 
   if (updateBtnEl && updateBtnLabelEl) {
-    const showBadge = Boolean(upd?.hasUpdate && !upd.isDismissed && !upd.requiresRestart);
-    updateBtnEl.hidden = !showBadge;
-    if (showBadge) {
+    updateBtnEl.hidden = false;
+    updateBtnEl.classList.toggle('us-btn-update', hasVisibleUpdate);
+    updateBtnEl.classList.toggle('us-btn-updated', Boolean(notice || upd?.requiresRestart));
+    updateBtnEl.disabled = Boolean(uiState.updateChecking && !hasVisibleUpdate && !notice);
+    if (updateDotEl) updateDotEl.hidden = !hasVisibleUpdate;
+
+    if (notice || upd?.requiresRestart) {
+      const doneVer = notice?.version || upd?.appliedVersion;
+      updateBtnLabelEl.textContent = `已更新 v${doneVer}`;
+      updateBtnEl.title = `已更新至 v${doneVer}，点击查看详情`;
+    } else if (uiState.updateChecking && !hasVisibleUpdate) {
+      updateBtnLabelEl.textContent = '检查中…';
+      updateBtnEl.title = '正在检查最新版本…';
+    } else if (hasVisibleUpdate) {
       updateBtnLabelEl.textContent = `新版本 v${upd.latestVersion}`;
       updateBtnEl.title = `发现新版本 v${upd.latestVersion}，点击查看更新详情`;
+    } else {
+      updateBtnLabelEl.textContent = '检查更新';
+      updateBtnEl.title = '检查是否有新版本可用';
     }
   }
 
@@ -846,15 +881,19 @@ function renderUpdateUi() {
     if (sizeText) metaParts.push(sizeText);
   }
 
-  const headTitle = upd?.requiresRestart
-    ? `已更新至 v${upd.appliedVersion}`
-    : upd?.hasUpdate
-      ? `发现新版本 v${currentVersion} → v${upd.latestVersion}`
-      : uiState.updateChecking
-        ? '正在检查更新…'
-        : upd?.status === 'offline'
-          ? '离线模式'
-          : `当前版本 v${currentVersion}`;
+  const headTitle = notice?.requiresRestart
+    ? `已更新至 v${notice.version}`
+    : notice?.hotReloaded
+      ? `已更新至 v${notice.version}（已即时生效）`
+      : upd?.requiresRestart
+        ? `已更新至 v${upd.appliedVersion}`
+        : upd?.hasUpdate
+          ? `发现新版本 v${currentVersion} → v${upd.latestVersion}`
+          : uiState.updateChecking
+            ? '正在检查更新…'
+            : upd?.status === 'offline'
+              ? '离线模式'
+              : `当前版本 v${currentVersion}`;
 
   const bodyNodes = [
     el('div', { className: 'us-update-head' }, [
@@ -872,8 +911,10 @@ function renderUpdateUi() {
 
   if (upd?.error) {
     bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'error' }, upd.error));
-  } else if (upd?.requiresRestart) {
-    bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'success' }, '磁盘文件已完成原子校验更新。为避免前后端版本错配，当前窗口继续使用旧版界面，刷新 MCP 或重启后将切换至新版。'));
+  } else if (notice?.hotReloaded && !notice?.requiresRestart) {
+    bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'success' }, '磁盘文件已完成 SHA-256 校验更新，且后端核心已在当前进程内热重载完成。重新打开「用量统计」即可加载最新界面，无需重启 Antigravity。'));
+  } else if (notice?.requiresRestart || upd?.requiresRestart) {
+    bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'success' }, '磁盘文件已完成 SHA-256 校验更新。请在左侧「插件」页关闭并重新开启 Usage，或重启 Antigravity 以加载新配置。'));
   } else if (upd?.hasUpdate) {
     const reasonMsg = (!upd.canSelfUpdate || !upd.hasAsset) ? updateReasonText(upd.cannotUpdateReason) : '';
     if (reasonMsg) {
@@ -885,8 +926,9 @@ function renderUpdateUi() {
     bodyNodes.push(el('div', { className: 'us-update-hint' }, '当前已是最新版本。'));
   }
 
+  const isApplied = Boolean(notice || upd?.requiresRestart);
   const actions = [];
-  if (upd?.hasUpdate && !upd.requiresRestart && upd.canSelfUpdate && upd.hasAsset) {
+  if (upd?.hasUpdate && !isApplied && upd.canSelfUpdate && upd.hasAsset) {
     actions.push(el('button', {
       type: 'button',
       className: 'us-btn us-btn-primary',
@@ -905,14 +947,14 @@ function renderUpdateUi() {
       }
     }, '查看 Release'));
   }
-  if (upd?.hasUpdate && !upd.requiresRestart && !upd.isDismissed) {
+  if (upd?.hasUpdate && !isApplied && !upd.isDismissed) {
     actions.push(el('button', {
       type: 'button',
       className: 'us-btn',
       disabled: uiState.updateBusy,
       onClick: () => { void dismissPluginUpdate(upd.latestVersion); }
     }, '忽略此版本'));
-  } else if (upd?.hasUpdate && upd.isDismissed && !upd.requiresRestart) {
+  } else if (upd?.hasUpdate && upd.isDismissed && !isApplied) {
     actions.push(el('button', {
       type: 'button',
       className: 'us-btn',
@@ -920,7 +962,7 @@ function renderUpdateUi() {
       onClick: () => { void dismissPluginUpdate(null); }
     }, '恢复提醒'));
   }
-  if (!upd?.requiresRestart) {
+  if (!isApplied) {
     actions.push(el('button', {
       type: 'button',
       className: 'us-btn',
@@ -982,7 +1024,7 @@ async function applyPluginUpdate() {
     const result = await app.callServerTool({
       name: 'apply_plugin_update',
       arguments: { version: uiState.update.latestVersion }
-    });
+    }, { timeout: 120000 });
     const state = result?.structuredContent;
     if (state && typeof state === 'object') {
       uiState.update = state;
@@ -990,6 +1032,15 @@ async function applyPluginUpdate() {
     if (result?.isError) {
       const errText = result.content?.[0]?.text || '更新失败';
       uiState.update = { ...(uiState.update || {}), status: 'error', error: errText };
+    } else if (state?.appliedVersion) {
+      uiState.hotReloadNotice = {
+        version: state.appliedVersion,
+        hotReloaded: Boolean(state.hotReloaded),
+        requiresRestart: Boolean(state.requiresRestart)
+      };
+      if (state.hotReloaded) {
+        void queryServer(buildCurrentQueryArgs(), { silent: true });
+      }
     }
   } catch (err) {
     uiState.update = { ...(uiState.update || {}), status: 'error', error: err?.message || '更新失败' };
@@ -1297,8 +1348,17 @@ refreshBtn.addEventListener('click', () => {
 
 if (updateBtnEl) {
   updateBtnEl.addEventListener('click', () => {
-    uiState.updatePanelOpen = !uiState.updatePanelOpen;
+    const hasKnownUpdate = Boolean(uiState.update?.hasUpdate && !uiState.update.requiresRestart && !uiState.hotReloadNotice);
+    if (uiState.updatePanelOpen) {
+      uiState.updatePanelOpen = false;
+      renderUpdateUi();
+      return;
+    }
+    uiState.updatePanelOpen = true;
     renderUpdateUi();
+    if (!hasKnownUpdate && !uiState.update?.requiresRestart && !uiState.hotReloadNotice && !uiState.updateBusy) {
+      void checkPluginUpdate({ force: true });
+    }
   });
 }
 
@@ -1310,7 +1370,7 @@ if (versionBtnEl) {
     } else {
       uiState.updatePanelOpen = true;
       renderUpdateUi();
-      if (!uiState.update?.requiresRestart && !uiState.updateBusy) {
+      if (!uiState.update?.requiresRestart && !uiState.hotReloadNotice && !uiState.updateBusy) {
         void checkPluginUpdate({ force: true });
       }
     }
