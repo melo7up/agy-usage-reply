@@ -8,6 +8,7 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import { z } from 'zod';
 import { getDefaultAppDataDir, usageDashboard } from '../lib/analytics.mjs';
 import { atomicWriteJson } from '../lib/atomic-fs.mjs';
+import { reconcileHookRuntimeFiles } from '../lib/installer.mjs';
 import { RANGE_PRESETS } from '../lib/dashboard.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { CURRENCIES, PRICING_MODES, TOKEN_UNITS, createPreferencesStore } from '../lib/preferences.mjs';
@@ -117,6 +118,17 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const pluginDir = resolve(cleanPathArg(cli.pluginDir) || join(scriptDir, '..'));
 const releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
 const runningVersion = readPluginVersion(pluginDir);
+
+// Backfill hook files if a previous self-updater (e.g. v1.0.0) only overwrote legacy RUNTIME_FILES.
+try {
+  if (typeof __AGY_HOOKS_JSON__ === 'string' && typeof __AGY_HOOK_BUNDLE__ === 'string') {
+    reconcileHookRuntimeFiles({
+      pluginDir,
+      hooksJsonText: __AGY_HOOKS_JSON__,
+      hookScriptText: __AGY_HOOK_BUNDLE__
+    });
+  }
+} catch {}
 const htmlPath = resolve(
   cleanPathArg(cli.htmlPath) ||
   cleanPathArg(process.env.USAGE_STATS_APP_HTML) ||

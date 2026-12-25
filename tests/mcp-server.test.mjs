@@ -449,8 +449,11 @@ test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTM
   const appDataDir = join(root, 'antigravity');
   createSyntheticAppData(appDataDir);
   const installed = installPlugin({ source: projectRoot, home: root, platform: 'darwin' });
+  const currentVer = installed.version;
+  const targetVer = '99.1.0';
+  const marker = 'UPDATED_V99_1_0_MARKER';
 
-  const zipBytes = buildSyntheticReleaseZip('1.1.0', 'UPDATED_V1_1_0_MARKER');
+  const zipBytes = buildSyntheticReleaseZip(targetVer, marker);
   const zipSha = createHash('sha256').update(zipBytes).digest('hex');
 
   const httpServer = http.createServer((req, res) => {
@@ -459,34 +462,34 @@ test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTM
     if (req.url === '/releases/latest') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        tag_name: 'v1.1.0',
-        name: 'v1.1.0',
+        tag_name: `v${targetVer}`,
+        name: `v${targetVer}`,
         body: 'Test release notes',
-        html_url: 'https://github.com/melo7up/agy-usage-reply/releases/tag/v1.1.0',
+        html_url: `https://github.com/melo7up/agy-usage-reply/releases/tag/v${targetVer}`,
         published_at: '2026-12-25T02:00:00Z',
         assets: [
           {
-            name: 'agy-usage-stats-v1.1.0.zip',
+            name: `agy-usage-stats-v${targetVer}.zip`,
             size: zipBytes.length,
-            browser_download_url: `${base}/download/agy-usage-stats-v1.1.0.zip`
+            browser_download_url: `${base}/download/agy-usage-stats-v${targetVer}.zip`
           },
           {
-            name: 'agy-usage-stats-v1.1.0.zip.sha256',
+            name: `agy-usage-stats-v${targetVer}.zip.sha256`,
             size: 96,
-            browser_download_url: `${base}/download/agy-usage-stats-v1.1.0.zip.sha256`
+            browser_download_url: `${base}/download/agy-usage-stats-v${targetVer}.zip.sha256`
           }
         ]
       }));
       return;
     }
-    if (req.url === '/download/agy-usage-stats-v1.1.0.zip') {
+    if (req.url === `/download/agy-usage-stats-v${targetVer}.zip`) {
       res.writeHead(200, { 'Content-Type': 'application/zip' });
       res.end(zipBytes);
       return;
     }
-    if (req.url === '/download/agy-usage-stats-v1.1.0.zip.sha256') {
+    if (req.url === `/download/agy-usage-stats-v${targetVer}.zip.sha256`) {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end(`${zipSha}  agy-usage-stats-v1.1.0.zip\n`);
+      res.end(`${zipSha}  agy-usage-stats-v${targetVer}.zip\n`);
       return;
     }
     res.writeHead(404);
@@ -514,44 +517,46 @@ test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTM
         capabilities: {},
         clientInfo: { name: 'test-client', version: '1.0.0' }
       });
-      assert.equal(init1.serverInfo.version, '1.0.0');
+      assert.equal(init1.serverInfo.version, currentVer);
       rpc.notify('notifications/initialized', {});
 
       // Prime HTML cache before update
       const htmlBefore = (await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
-      assert.ok(!htmlBefore.includes('UPDATED_V1_1_0_MARKER'));
+      assert.ok(!htmlBefore.includes(marker));
 
       const checkRes = await rpc.request('tools/call', {
         name: 'check_plugin_update',
         arguments: { force: true }
       });
       assert.equal(checkRes.structuredContent?.hasUpdate, true);
-      assert.equal(checkRes.structuredContent?.latestVersion, '1.1.0');
+      assert.equal(checkRes.structuredContent?.latestVersion, targetVer);
       assert.equal(checkRes.structuredContent?.canSelfUpdate, true);
 
       const applyRes = await rpc.request('tools/call', {
         name: 'apply_plugin_update',
-        arguments: { version: '1.1.0' }
+        arguments: { version: targetVer }
       });
       assert.equal(applyRes.isError, undefined);
       assert.equal(applyRes.structuredContent?.status, 'applied');
       assert.equal(applyRes.structuredContent?.requiresRestart, true);
-      assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, '1.1.0');
-      assert.equal(JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8')).version, '1.1.0');
+      assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, targetVer);
+      assert.equal(JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8')).version, targetVer);
+      assert.ok(existsSync(join(installed.destination, 'hooks.json')));
+      assert.ok(existsSync(join(installed.destination, 'dist', 'turn-duration-hook.mjs')));
 
       // Old running server must still return pinned old HTML with requiresRestart in bootstrap
       const htmlAfter = (await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
-      assert.ok(!htmlAfter.includes('UPDATED_V1_1_0_MARKER'), 'old process must pin previous HTML template');
+      assert.ok(!htmlAfter.includes(marker), 'old process must pin previous HTML template');
       const bootstrapMatch = htmlAfter.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/);
       assert.ok(bootstrapMatch);
       const bootstrap = JSON.parse(bootstrapMatch[1]);
       assert.equal(bootstrap?.update?.requiresRestart, true);
-      assert.equal(bootstrap?.update?.appliedVersion, '1.1.0');
+      assert.equal(bootstrap?.update?.appliedVersion, targetVer);
     } finally {
       child1.kill('SIGTERM');
     }
 
-    // Fresh server process boots into v1.1.0 and serves updated HTML
+    // Fresh server process boots into targetVer and serves updated HTML
     const child2 = spawn(process.execPath, [
       installedServer,
       '--offline',
@@ -567,10 +572,10 @@ test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTM
         capabilities: {},
         clientInfo: { name: 'test-client', version: '1.0.0' }
       });
-      assert.equal(init2.serverInfo.version, '1.1.0');
+      assert.equal(init2.serverInfo.version, targetVer);
       rpc2.notify('notifications/initialized', {});
       const htmlRestarted = (await rpc2.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
-      assert.ok(htmlRestarted.includes('UPDATED_V1_1_0_MARKER'), 'restarted server must serve updated HTML');
+      assert.ok(htmlRestarted.includes(marker), 'restarted server must serve updated HTML');
     } finally {
       child2.kill('SIGTERM');
     }

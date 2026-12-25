@@ -50,7 +50,24 @@ if (/<script[^>]+src=/i.test(finalHtml) || /<link[^>]+rel=["']stylesheet["']/i.t
 const htmlOut = join(distDir, 'usage-app.html');
 writeFileSync(htmlOut, finalHtml, 'utf8');
 
-// 2. Bundle MCP stdio server (zero runtime node_modules dependency).
+// 2. Bundle PostInvocation turn-duration hook (zero runtime node_modules dependency).
+await esbuild.build({
+  entryPoints: [join(root, 'src', 'turn-duration-hook.mjs')],
+  bundle: true,
+  outfile: join(distDir, 'turn-duration-hook.mjs'),
+  format: 'esm',
+  platform: 'node',
+  target: ['node14'],
+  external: ['node:*'],
+  minify: false,
+  legalComments: 'none'
+});
+
+const hookBytes = readFileSync(join(distDir, 'turn-duration-hook.mjs')).byteLength;
+const hooksJsonText = readFileSync(join(root, 'hooks.json'), 'utf8');
+const hookBundleText = readFileSync(join(distDir, 'turn-duration-hook.mjs'), 'utf8');
+
+// 3. Bundle MCP stdio server (zero runtime node_modules dependency).
 await esbuild.build({
   entryPoints: [join(root, 'src', 'server.mjs')],
   bundle: true,
@@ -59,7 +76,11 @@ await esbuild.build({
   platform: 'node',
   target: ['node22'],
   external: ['node:*'],
-  define: versionDefine,
+  define: {
+    ...versionDefine,
+    __AGY_HOOKS_JSON__: JSON.stringify(hooksJsonText),
+    __AGY_HOOK_BUNDLE__: JSON.stringify(hookBundleText)
+  },
   banner: {
     js: "import { createRequire as __usCreateRequire } from 'node:module'; const require = __usCreateRequire(import.meta.url);"
   },
@@ -68,4 +89,4 @@ await esbuild.build({
 });
 
 const serverBytes = readFileSync(join(distDir, 'server.mjs')).byteLength;
-console.log(`Built dist/usage-app.html (${(htmlBytes / 1024).toFixed(1)} KB) and dist/server.mjs (${(serverBytes / 1024).toFixed(1)} KB)`);
+console.log(`Built dist/usage-app.html (${(htmlBytes / 1024).toFixed(1)} KB), dist/server.mjs (${(serverBytes / 1024).toFixed(1)} KB), and dist/turn-duration-hook.mjs (${(hookBytes / 1024).toFixed(1)} KB)`);

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   INSTALL_MANIFEST_FILE,
   installPlugin,
+  reconcileHookRuntimeFiles,
   resolveWindowsNodeCommand,
   uninstallPlugin
 } from '../lib/installer.mjs';
@@ -97,7 +98,8 @@ test('installPlugin and uninstallPlugin manage files, hashes, Windows patching, 
       findNodeInPath: () => []
     });
 
-    assert.equal(res.version, '1.0.0');
+    const expectedVersion = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')).version;
+    assert.equal(res.version, expectedVersion);
     assert.equal(res.nodeCommand, 'C:\\Program Files\\nodejs\\node.exe');
     assert.ok(!existsSync(join(fakeHome, '.gemini', 'config', 'config.json')), 'must never touch config.json');
 
@@ -105,6 +107,11 @@ test('installPlugin and uninstallPlugin manage files, hashes, Windows patching, 
     assert.equal(installedMcp.mcpServers['usage-stats'].command, 'C:\\Program Files\\nodejs\\node.exe');
     const sourceMcp = JSON.parse(readFileSync(join(projectRoot, 'mcp_config.json'), 'utf8'));
     assert.equal(sourceMcp.mcpServers['usage-stats'].command, 'node');
+
+    const installedHooks = JSON.parse(readFileSync(join(res.destination, 'hooks.json'), 'utf8'));
+    assert.equal(installedHooks['turn-duration'].PostInvocation[0].command, '"C:\\Program Files\\nodejs\\node.exe" dist/turn-duration-hook.mjs');
+    const sourceHooks = JSON.parse(readFileSync(join(projectRoot, 'hooks.json'), 'utf8'));
+    assert.equal(sourceHooks['turn-duration'].PostInvocation[0].command, 'node dist/turn-duration-hook.mjs');
 
     const manifest = JSON.parse(readFileSync(join(res.destination, INSTALL_MANIFEST_FILE), 'utf8'));
     assert.equal(manifest.name, 'agy-usage-stats');
@@ -138,6 +145,64 @@ test('installPlugin and uninstallPlugin manage files, hashes, Windows patching, 
       () => installPlugin({ source: projectRoot, home: fakeHome, targetDir: foreignDir }),
       /其他插件/
     );
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('reconcileHookRuntimeFiles backfills missing hook files in managed install dirs only', () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'agy-reconcile-test-'));
+  try {
+    const installed = installPlugin({
+      source: projectRoot,
+      home: fakeHome,
+      platform: 'win32',
+      env: { USERPROFILE: 'C:\\Users\\测试', APPDATA: 'C:\\Users\\测试\\AppData\\Roaming' },
+      execPath: 'C:\\Program Files\\nodejs\\node.exe',
+      probeNode: () => ({ exit: 0, version: 'v24.0.0' }),
+      findNodeInPath: () => []
+    });
+
+    const hooksDst = join(installed.destination, 'hooks.json');
+    const scriptDst = join(installed.destination, 'dist', 'turn-duration-hook.mjs');
+    rmSync(hooksDst, { force: true });
+    rmSync(scriptDst, { force: true });
+
+    const hooksRaw = readFileSync(join(projectRoot, 'hooks.json'), 'utf8');
+    const scriptRaw = '// hook bundle';
+    const res = reconcileHookRuntimeFiles({
+      pluginDir: installed.destination,
+      hooksJsonText: hooksRaw,
+      hookScriptText: scriptRaw
+    });
+    assert.equal(res.reconciled, true);
+    assert.equal(res.wroteHooks, true);
+    assert.equal(res.wroteScript, true);
+    assert.equal(readFileSync(scriptDst, 'utf8'), scriptRaw);
+    const patchedHooks = JSON.parse(readFileSync(hooksDst, 'utf8'));
+    assert.equal(patchedHooks['turn-duration'].PostInvocation[0].command, '"C:\\Program Files\\nodejs\\node.exe" dist/turn-duration-hook.mjs');
+
+    const manifest = JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8'));
+    assert.ok(manifest.files.some(f => f.path === 'hooks.json'));
+    assert.ok(manifest.files.some(f => f.path === 'dist/turn-duration-hook.mjs'));
+
+    // Second call is a no-op
+    const noop = reconcileHookRuntimeFiles({
+      pluginDir: installed.destination,
+      hooksJsonText: hooksRaw,
+      hookScriptText: scriptRaw
+    });
+    assert.equal(noop.reconciled, false);
+    assert.equal(noop.reason, 'already-present');
+
+    // Dev repo is never touched
+    const devRes = reconcileHookRuntimeFiles({
+      pluginDir: projectRoot,
+      hooksJsonText: hooksRaw,
+      hookScriptText: scriptRaw
+    });
+    assert.equal(devRes.reconciled, false);
+    assert.equal(devRes.reason, 'dev-repo');
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
   }
@@ -177,7 +242,7 @@ test('build-release.mjs creates valid cross-platform ZIP with matching SHA-256',
   assert.equal(actualSha, expectedSha);
 
   const latin = bytes.toString('latin1');
-  for (const entry of ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'dist/server.mjs', 'dist/usage-app.html']) {
+  for (const entry of ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'hooks.json', 'dist/server.mjs', 'dist/turn-duration-hook.mjs', 'dist/usage-app.html']) {
     assert.ok(latin.includes(`agy-usage-stats-v${pkg.version}/${entry}`), `ZIP missing ${entry}`);
   }
 });

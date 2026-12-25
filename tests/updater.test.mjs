@@ -172,7 +172,10 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
   const fakeHome = mkdtempSync(join(tmpdir(), 'agy-updater-test-'));
   try {
     const installed = installPlugin({ source: projectRoot, home: fakeHome, platform: 'darwin' });
-    const zipBytes = buildPluginZipFromWorkspace('1.1.0');
+    const currentVer = installed.version;
+    const targetVer = '99.1.0';
+    const newerVer = '99.2.0';
+    const zipBytes = buildPluginZipFromWorkspace(targetVer);
     const zipSha = createHash('sha256').update(zipBytes).digest('hex');
 
     // 1. Offline mode skips network
@@ -180,7 +183,7 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
     const offlineStore = createUpdateStore({
       dataDir: installed.dataDir,
       pluginDir: installed.destination,
-      currentVersion: '1.0.0',
+      currentVersion: currentVer,
       offline: true,
       fetcher: async () => { fetchCalls++; throw new Error('should not fetch'); }
     });
@@ -192,7 +195,7 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
     const noRelStore = createUpdateStore({
       dataDir: join(fakeHome, 'data-404'),
       pluginDir: installed.destination,
-      currentVersion: '1.0.0',
+      currentVersion: currentVer,
       fetcher: async () => new Response('Not Found', { status: 404 })
     });
     const noRelState = await noRelStore.check({ force: true });
@@ -201,7 +204,7 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
     assert.equal(noRelState.error, null);
 
     // 3. 200 -> available, then 304 -> preserves cache, then dismiss & higher version un-dismisses
-    let apiMode = '1.1.0';
+    let apiMode = targetVer;
     let lastIfNoneMatch = null;
     const mockFetcher = async (url, opts = {}) => {
       if (String(url).includes('/releases/latest')) {
@@ -229,10 +232,10 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
               browser_download_url: `https://github.com/melo7up/agy-usage-reply/releases/download/v${ver}/agy-usage-stats-v${ver}.zip.sha256`
             }
           ]
-        }), { status: 200, headers: { etag: '"etag-110"' } });
+        }), { status: 200, headers: { etag: '"etag-9910"' } });
       }
       if (String(url).endsWith('.sha256')) {
-        return new Response(`${zipSha}  agy-usage-stats-v1.1.0.zip\n`, { status: 200 });
+        return new Response(`${zipSha}  agy-usage-stats-v${targetVer}.zip\n`, { status: 200 });
       }
       if (String(url).endsWith('.zip')) {
         return new Response(zipBytes, { status: 200 });
@@ -243,64 +246,64 @@ test('createUpdateStore checks releases with ETag/304, 404, offline, dismiss, an
     const store = createUpdateStore({
       dataDir: installed.dataDir,
       pluginDir: installed.destination,
-      currentVersion: '1.0.0',
+      currentVersion: currentVer,
       fetcher: mockFetcher,
       ttlMs: 60000
     });
 
     const found = await store.check({ force: true });
     assert.equal(found.hasUpdate, true);
-    assert.equal(found.latestVersion, '1.1.0');
+    assert.equal(found.latestVersion, targetVer);
     assert.equal(found.hasAsset, true);
     assert.equal(found.canSelfUpdate, true);
     assert.equal(found.status, 'available');
 
     apiMode = '304';
     const cached304 = await store.check({ force: true });
-    assert.equal(lastIfNoneMatch, '"etag-110"');
-    assert.equal(cached304.latestVersion, '1.1.0');
+    assert.equal(lastIfNoneMatch, '"etag-9910"');
+    assert.equal(cached304.latestVersion, targetVer);
     assert.equal(cached304.hasUpdate, true);
 
-    const dismissed = store.dismissVersion('1.1.0');
+    const dismissed = store.dismissVersion(targetVer);
     assert.equal(dismissed.isDismissed, true);
 
-    apiMode = '1.2.0';
+    apiMode = newerVer;
     const newer = await store.check({ force: true });
-    assert.equal(newer.latestVersion, '1.2.0');
+    assert.equal(newer.latestVersion, newerVer);
     assert.equal(newer.isDismissed, false);
 
-    // Switch back to 1.1.0 and verify SHA-256 mismatch aborts update without modifying disk
-    apiMode = '1.1.0';
+    // Switch back to targetVer and verify SHA-256 mismatch aborts update without modifying disk
+    apiMode = targetVer;
     await store.check({ force: true });
     const badStore = createUpdateStore({
       dataDir: installed.dataDir,
       pluginDir: installed.destination,
-      currentVersion: '1.0.0',
+      currentVersion: currentVer,
       fetcher: async url => {
         if (String(url).endsWith('.sha256')) return new Response(`${'0'.repeat(64)}  bad.zip\n`, { status: 200 });
         if (String(url).endsWith('.zip')) return new Response(zipBytes, { status: 200 });
         return new Response('not found', { status: 404 });
       }
     });
-    await assert.rejects(() => badStore.applyUpdate({ expectedVersion: '1.1.0' }), /不一致|SHA-256/);
-    assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, '1.0.0');
+    await assert.rejects(() => badStore.applyUpdate({ expectedVersion: targetVer }), /不一致|SHA-256/);
+    assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, currentVer);
 
-    // Apply valid 1.1.0 update and verify onBeforeWrite hook and disk manifest
+    // Apply valid targetVer update and verify onBeforeWrite hook and disk manifest
     let pinnedCalled = false;
     const applied = await store.applyUpdate({
-      expectedVersion: '1.1.0',
+      expectedVersion: targetVer,
       onBeforeWrite: () => { pinnedCalled = true; }
     });
     assert.equal(pinnedCalled, true);
     assert.equal(applied.status, 'applied');
-    assert.equal(applied.appliedVersion, '1.1.0');
+    assert.equal(applied.appliedVersion, targetVer);
     assert.equal(applied.requiresRestart, true);
     assert.equal(applied.hasUpdate, false);
 
     const diskPlugin = JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8'));
-    assert.equal(diskPlugin.version, '1.1.0');
+    assert.equal(diskPlugin.version, targetVer);
     const diskInstall = JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8'));
-    assert.equal(diskInstall.version, '1.1.0');
+    assert.equal(diskInstall.version, targetVer);
     assert.ok(existsSync(join(installed.destination, 'dist', 'server.mjs')));
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });

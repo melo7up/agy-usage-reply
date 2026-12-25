@@ -1,0 +1,11 @@
+{
+  "turn-duration": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node dist/turn-duration-hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

@@ -12,6 +12,7 @@ const prefix = `agy-usage-stats-v${version}/`;
 const RELEASE_FILES = [
   'plugin.json',
   'mcp_config.json',
+  'hooks.json',
   'package.json',
   'LICENSE',
   'README.md',
@@ -27,6 +28,7 @@ const RELEASE_FILES = [
   'assets/logo.svg',
   'rules/AGENTS.md',
   'dist/server.mjs',
+  'dist/turn-duration-hook.mjs',
   'dist/usage-app.html'
 ];
 

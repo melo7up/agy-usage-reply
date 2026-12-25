@@ -37877,9 +37877,370 @@ function usageDashboard(appDataDir2 = getDefaultAppDataDir(), options = {}) {
   return value;
 }
 
+// lib/installer.mjs
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync as existsSync3, mkdirSync as mkdirSync2, readFileSync as readFileSync2, rmSync } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { join as join3, resolve as resolve2 } from "node:path";
+var PLUGIN_NAME = "agy-usage-stats";
+var INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";
+var MIN_NODE_VERSION = [22, 13];
+var RUNTIME_FILES = Object.freeze([
+  "plugin.json",
+  "mcp_config.json",
+  "hooks.json",
+  "README.md",
+  "LICENSE",
+  "assets/logo.svg",
+  "rules/AGENTS.md",
+  "dist/server.mjs",
+  "dist/turn-duration-hook.mjs",
+  "dist/usage-app.html",
+  "lib/atomic-fs.mjs",
+  "lib/installer.mjs",
+  "scripts/uninstall.mjs"
+]);
+var CACHE_DATA_FILES = Object.freeze([
+  "db-events-cache.json",
+  "usage-history-cache.json",
+  "fx-rate.json",
+  "pricing.json",
+  "update-check.json"
+]);
+var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+var hasNonAscii = (value) => typeof value === "string" && /[^\x00-\x7f]/.test(value);
+var isAsciiNodePath = (value) => typeof value === "string" && value.length > 0 && !/[^\x20-\x7e]/.test(value) && /(?:^|[\\/])node\.exe$/i.test(value);
+function getEnvValue(env, name) {
+  if (!env || typeof env !== "object") return "";
+  if (typeof env[name] === "string") return env[name];
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === lower && typeof value === "string") return value;
+  }
+  return "";
+}
+function parseNodeVersion(value) {
+  const match = String(value || "").match(/v?(\d+)\.(\d+)(?:\.(\d+))?/i);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+function isSupportedNodeVersion(value) {
+  const version2 = parseNodeVersion(value);
+  return Boolean(version2 && (version2[0] > MIN_NODE_VERSION[0] || version2[0] === MIN_NODE_VERSION[0] && version2[1] >= MIN_NODE_VERSION[1]));
+}
+function defaultProbeNode(command) {
+  if (typeof command !== "string" || !command.trim() || /[\r\n]/.test(command)) {
+    return { exit: 1, version: "" };
+  }
+  let result;
+  if (/\.(?:cmd|bat)$/i.test(command)) {
+    if (command.includes('"')) return { exit: 1, version: "" };
+    result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${command}" --version"`], {
+      encoding: "utf8",
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+      timeout: 5e3
+    });
+  } else {
+    result = spawnSync(command, ["--version"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 5e3
+    });
+  }
+  if (result.error) return { exit: 1, version: "" };
+  return { exit: result.status ?? 1, version: `${result.stdout || ""}${result.stderr || ""}` };
+}
+function defaultFindNodeInPath(env) {
+  const result = spawnSync("where.exe", ["node"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 5e3,
+    ...env ? { env } : {}
+  });
+  if (result.error || result.status !== 0) return [];
+  return String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+function probeSucceeded(result) {
+  if (typeof result === "boolean") return result;
+  if (typeof result === "number") return result === 0;
+  if (result && typeof result === "object") {
+    if ("ok" in result) return Boolean(result.ok);
+    return Number(result.exit ?? result.status ?? result.exitCode) === 0;
+  }
+  return false;
+}
+function probeVersion(result) {
+  if (typeof result === "string") return result;
+  return String(result?.version ?? result?.stdout ?? "");
+}
+function resolveInstallPaths({ home = homedir2(), targetDir } = {}) {
+  const resolvedHome = resolve2(home);
+  const pluginDir2 = targetDir ? resolve2(targetDir) : join3(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
+  const dataDir2 = join3(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
+  return { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 };
+}
+function resolveWindowsNodeCommand({
+  platform = process.platform,
+  env = process.env,
+  home = homedir2(),
+  execPath = process.execPath,
+  probeNode = defaultProbeNode,
+  findNodeInPath = defaultFindNodeInPath
+} = {}) {
+  if (platform !== "win32") {
+    return { patched: false, command: "node", reason: "non-windows" };
+  }
+  const appData = getEnvValue(env, "APPDATA");
+  const userProfile = getEnvValue(env, "USERPROFILE");
+  const sidecarPath = appData ? join3(appData, "Antigravity", "bin", "agy-node.cmd") : null;
+  const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);
+  let brokenAgyNodeTrigger = false;
+  if (!nonAsciiTrigger && sidecarPath && existsSync3(sidecarPath)) {
+    try {
+      const res = probeNode(sidecarPath);
+      const versionText = probeVersion(res).trim();
+      brokenAgyNodeTrigger = !probeSucceeded(res) || versionText.length > 0 && !parseNodeVersion(versionText);
+    } catch {
+      brokenAgyNodeTrigger = true;
+    }
+  }
+  if (!nonAsciiTrigger && !brokenAgyNodeTrigger) {
+    return { patched: false, command: "node", reason: "not-needed" };
+  }
+  const trigger = nonAsciiTrigger ? "non-ascii-path" : "broken-agy-node";
+  const candidates = [];
+  const trimmedExec = typeof execPath === "string" ? execPath.trim() : "";
+  if (isAsciiNodePath(trimmedExec)) candidates.push(trimmedExec);
+  try {
+    for (const raw of findNodeInPath(env) || []) {
+      const candidate = typeof raw === "string" ? raw.trim() : "";
+      if (isAsciiNodePath(candidate)) candidates.push(candidate);
+    }
+  } catch {
+  }
+  const seen = /* @__PURE__ */ new Set();
+  for (const candidate of candidates) {
+    const key = candidate.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    try {
+      const res = probeNode(candidate);
+      if (probeSucceeded(res) && isSupportedNodeVersion(probeVersion(res))) {
+        return { patched: true, command: candidate, reason: "ascii-node", trigger };
+      }
+    } catch {
+    }
+  }
+  return {
+    patched: false,
+    command: "node",
+    reason: "node-not-found",
+    trigger,
+    warning: "\u68C0\u6D4B\u5230 Windows \u7528\u6237\u76EE\u5F55\u5305\u542B\u975E ASCII \u5B57\u7B26\u6216 Antigravity \u81EA\u5E26 agy-node.cmd \u65E0\u6CD5\u6B63\u5E38\u6267\u884C\uFF0C\u4F46\u672A\u627E\u5230\u53EF\u7528\u7684\u7EAF ASCII \u8DEF\u5F84 Node.js\uFF08>= 22.13\uFF09\u3002\u8BF7\u5C06 Node.js 22.13+ \u5B89\u88C5\u5230\u7EAF ASCII \u8DEF\u5F84\uFF08\u4F8B\u5982 C:\\Program Files\\nodejs\\\uFF09\u540E\u91CD\u65B0\u5B89\u88C5\u3002"
+  };
+}
+function readJson(path) {
+  return JSON.parse(readFileSync2(path, "utf8"));
+}
+function assertOwnedInstallDir(pluginDir2) {
+  if (!existsSync3(pluginDir2)) return;
+  const manifestPath = join3(pluginDir2, "plugin.json");
+  if (existsSync3(manifestPath)) {
+    const manifest = readJson(manifestPath);
+    if (manifest?.name !== PLUGIN_NAME) {
+      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF08${manifest?.name || "unknown"}\uFF09\uFF1A${pluginDir2}`);
+    }
+    return;
+  }
+  const installMetaPath = join3(pluginDir2, INSTALL_MANIFEST_FILE);
+  if (existsSync3(installMetaPath)) {
+    const meta3 = readJson(installMetaPath);
+    if (meta3?.name !== PLUGIN_NAME) {
+      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u9879\u76EE\uFF1A${pluginDir2}`);
+    }
+  }
+}
+function patchHooksConfigJson(rawText, nodeCommand) {
+  if (!nodeCommand || nodeCommand === "node") {
+    return typeof rawText === "string" ? rawText : Buffer.from(rawText).toString("utf8");
+  }
+  const text = typeof rawText === "string" ? rawText : Buffer.from(rawText).toString("utf8");
+  const hooksConfig = JSON.parse(text);
+  const patchHandler = (handler) => {
+    if (handler && typeof handler.command === "string" && handler.command.startsWith("node ")) {
+      handler.command = `"${nodeCommand}" ${handler.command.slice(5)}`;
+    }
+  };
+  for (const spec of Object.values(hooksConfig || {})) {
+    if (!spec || typeof spec !== "object") continue;
+    for (const key of ["SessionStart", "PreInvocation", "PostInvocation", "Stop"]) {
+      if (Array.isArray(spec[key])) spec[key].forEach(patchHandler);
+    }
+    for (const key of ["PreToolUse", "PostToolUse"]) {
+      if (!Array.isArray(spec[key])) continue;
+      for (const group of spec[key]) {
+        if (Array.isArray(group?.hooks)) group.hooks.forEach(patchHandler);
+      }
+    }
+  }
+  return JSON.stringify(hooksConfig, null, 2) + "\n";
+}
+function reconcileHookRuntimeFiles({ pluginDir: pluginDir2, hooksJsonText, hookScriptText } = {}) {
+  if (!pluginDir2 || typeof hooksJsonText !== "string" || typeof hookScriptText !== "string") {
+    return { reconciled: false, reason: "invalid-args" };
+  }
+  const resolved = resolve2(pluginDir2);
+  if (existsSync3(join3(resolved, ".git"))) {
+    return { reconciled: false, reason: "dev-repo" };
+  }
+  const manifestPath = join3(resolved, "plugin.json");
+  const installMetaPath = join3(resolved, INSTALL_MANIFEST_FILE);
+  if (!existsSync3(manifestPath) || !existsSync3(installMetaPath)) {
+    return { reconciled: false, reason: "unmanaged-dir" };
+  }
+  const manifest = readJson(manifestPath);
+  const installMeta = readJson(installMetaPath);
+  if (manifest?.name !== PLUGIN_NAME || installMeta?.name !== PLUGIN_NAME) {
+    return { reconciled: false, reason: "unmanaged-dir" };
+  }
+  const hooksDst = join3(resolved, "hooks.json");
+  const scriptDst = join3(resolved, "dist", "turn-duration-hook.mjs");
+  const missingHooks = !existsSync3(hooksDst);
+  const missingScript = !existsSync3(scriptDst);
+  if (!missingHooks && !missingScript) {
+    return { reconciled: false, reason: "already-present" };
+  }
+  const nodeCommand = typeof installMeta.nodeCommand === "string" && installMeta.nodeCommand.trim() ? installMeta.nodeCommand.trim() : "node";
+  const fileEntries = Array.isArray(installMeta.files) ? [...installMeta.files] : [];
+  const upsertEntry = (relPath, bytes) => {
+    const hash2 = sha256(bytes);
+    const idx = fileEntries.findIndex((entry) => entry?.path === relPath);
+    if (idx >= 0) fileEntries[idx] = { path: relPath, sha256: hash2 };
+    else fileEntries.push({ path: relPath, sha256: hash2 });
+  };
+  if (missingScript) {
+    const scriptBytes = Buffer.from(hookScriptText, "utf8");
+    atomicWriteFile(scriptDst, scriptBytes);
+    upsertEntry("dist/turn-duration-hook.mjs", scriptBytes);
+  }
+  if (missingHooks) {
+    const hooksBytes = Buffer.from(patchHooksConfigJson(hooksJsonText, nodeCommand), "utf8");
+    atomicWriteFile(hooksDst, hooksBytes);
+    upsertEntry("hooks.json", hooksBytes);
+  }
+  atomicWriteJson(installMetaPath, { ...installMeta, files: fileEntries });
+  return { reconciled: true, wroteHooks: missingHooks, wroteScript: missingScript };
+}
+function installPlugin({
+  source,
+  home = homedir2(),
+  targetDir,
+  platform = process.platform,
+  env = process.env,
+  execPath = process.execPath,
+  probeNode,
+  findNodeInPath
+} = {}) {
+  const sourceDir = resolve2(source);
+  const srcManifestPath = join3(sourceDir, "plugin.json");
+  if (!existsSync3(srcManifestPath)) {
+    throw new Error(`\u6E90\u76EE\u5F55\u7F3A\u5C11 plugin.json\uFF1A${sourceDir}`);
+  }
+  const srcManifest = readJson(srcManifestPath);
+  if (srcManifest?.name !== PLUGIN_NAME) {
+    throw new Error(`\u6E90\u76EE\u5F55\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D\uFF1A${srcManifest?.name || "unknown"}`);
+  }
+  const version2 = String(srcManifest.version || "1.0.0");
+  for (const rel of RUNTIME_FILES) {
+    if (!existsSync3(join3(sourceDir, rel))) {
+      throw new Error(`\u7F3A\u5C11\u8FD0\u884C\u6587\u4EF6\uFF1A${rel}\uFF08\u8BF7\u5148\u8FD0\u884C npm run build \u6216\u4F7F\u7528\u5B8C\u6574 Release \u5305\uFF09`);
+    }
+  }
+  const { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 } = resolveInstallPaths({ home, targetDir });
+  assertOwnedInstallDir(pluginDir2);
+  const nodeRes = resolveWindowsNodeCommand({
+    platform,
+    env,
+    home: resolvedHome,
+    execPath,
+    ...probeNode ? { probeNode } : {},
+    ...findNodeInPath ? { findNodeInPath } : {}
+  });
+  const plannedWrites = RUNTIME_FILES.map((rel) => {
+    const src = join3(sourceDir, rel);
+    const dst = join3(pluginDir2, rel);
+    let nextBytes = readFileSync2(src);
+    if (rel === "mcp_config.json" && nodeRes.patched) {
+      const mcpConfig = JSON.parse(nextBytes.toString("utf8"));
+      if (mcpConfig?.mcpServers?.["usage-stats"]) {
+        mcpConfig.mcpServers["usage-stats"].command = nodeRes.command;
+        nextBytes = Buffer.from(JSON.stringify(mcpConfig, null, 2) + "\n", "utf8");
+      }
+    } else if (rel === "hooks.json" && nodeRes.patched) {
+      nextBytes = Buffer.from(patchHooksConfigJson(nextBytes, nodeRes.command), "utf8");
+    }
+    return { rel, dst, nextBytes };
+  });
+  const files = plannedWrites.map(({ rel, nextBytes }) => ({
+    path: rel,
+    sha256: sha256(nextBytes)
+  }));
+  const installManifest = {
+    name: PLUGIN_NAME,
+    version: version2,
+    installedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    nodeCommand: nodeRes.command,
+    files
+  };
+  mkdirSync2(pluginDir2, { recursive: true });
+  const backups = [];
+  const manifestDst = join3(pluginDir2, INSTALL_MANIFEST_FILE);
+  try {
+    for (const item of plannedWrites) {
+      const existed = existsSync3(item.dst);
+      const prevBytes = existed ? readFileSync2(item.dst) : null;
+      backups.push({ dst: item.dst, existed, prevBytes });
+      atomicWriteFile(item.dst, item.nextBytes);
+    }
+    const manifestExisted = existsSync3(manifestDst);
+    const manifestPrevBytes = manifestExisted ? readFileSync2(manifestDst) : null;
+    backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });
+    atomicWriteJson(manifestDst, installManifest);
+    for (const file2 of files) {
+      const actual = sha256(readFileSync2(join3(pluginDir2, file2.path)));
+      if (actual !== file2.sha256) {
+        throw new Error(`\u5B89\u88C5\u540E\u6821\u9A8C\u5931\u8D25\uFF1A${file2.path}`);
+      }
+    }
+  } catch (err) {
+    for (let i = backups.length - 1; i >= 0; i--) {
+      const backup = backups[i];
+      try {
+        if (backup.existed && backup.prevBytes != null) {
+          atomicWriteFile(backup.dst, backup.prevBytes);
+        } else {
+          rmSync(backup.dst, { force: true });
+        }
+      } catch {
+      }
+    }
+    throw err;
+  }
+  return {
+    name: PLUGIN_NAME,
+    version: version2,
+    destination: pluginDir2,
+    dataDir: dataDir2,
+    nodeCommand: nodeRes.command,
+    nodeReason: nodeRes.reason,
+    ...nodeRes.warning ? { nodeWarning: nodeRes.warning } : {}
+  };
+}
+
 // lib/pricing.mjs
-import { existsSync as existsSync3, readFileSync as readFileSync2 } from "node:fs";
-import { join as join3 } from "node:path";
+import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
+import { join as join4 } from "node:path";
 var SOURCE = "https://aistudio.google.com/docs/pricing";
 var PARTNER_SOURCE = "https://cloud.google.com/model-garden/partner-models/pricing";
 var VERIFIED_AT = "2026-11-19";
@@ -38050,12 +38411,12 @@ function parsePartnerPricing(html, date5 = (/* @__PURE__ */ new Date()).toISOStr
   return rates;
 }
 function createPricingStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join3(directory, "pricing.json");
+  const path = join4(directory, "pricing.json");
   const defaults = [...BASELINE, ...PARTNER_BASELINE];
   let inFlight = null;
   const get = () => {
     try {
-      const data = JSON.parse(readFileSync2(path, "utf8"));
+      const data = JSON.parse(readFileSync3(path, "utf8"));
       if (Array.isArray(data.rates)) {
         return {
           ...data,
@@ -38128,14 +38489,14 @@ function parseExchangeRate(json2) {
   return isValidFxRate(val) ? val : null;
 }
 function createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join3(directory, "fx-rate.json");
+  const path = join4(directory, "fx-rate.json");
   let inFlight = null;
   let memoryFallback = null;
   const fallbackResult = () => ({ rate: DEFAULT_CNY_RATE, source: "fallback", updatedAt: null });
   const get = () => {
-    if (existsSync3(path)) {
+    if (existsSync4(path)) {
       try {
-        const data = JSON.parse(readFileSync2(path, "utf8"));
+        const data = JSON.parse(readFileSync3(path, "utf8"));
         if (data && typeof data === "object" && isValidFxRate(data.usdToCny)) {
           const updatedAt = typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) && data.updatedAt > 0 ? data.updatedAt : null;
           const source = typeof data.source === "string" && data.source ? data.source : "cache";
@@ -38190,8 +38551,8 @@ function createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs 
 }
 
 // lib/preferences.mjs
-import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
-import { join as join4 } from "node:path";
+import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
+import { join as join5 } from "node:path";
 var CURRENCIES = Object.freeze(["USD", "CNY"]);
 var TOKEN_UNITS = Object.freeze(["compact", "zh"]);
 var PRICING_MODES = Object.freeze(["standard", "promo"]);
@@ -38218,12 +38579,12 @@ function normalizePreferences(raw = {}) {
   };
 }
 function createPreferencesStore(directory) {
-  const filePath = join4(directory, "preferences.json");
+  const filePath = join5(directory, "preferences.json");
   return {
     get() {
       try {
-        if (!existsSync4(filePath)) return normalizePreferences();
-        return normalizePreferences(JSON.parse(readFileSync3(filePath, "utf8")));
+        if (!existsSync5(filePath)) return normalizePreferences();
+        return normalizePreferences(JSON.parse(readFileSync4(filePath, "utf8")));
       } catch {
         return normalizePreferences();
       }
@@ -38240,7 +38601,7 @@ function createPreferencesStore(directory) {
           changed = true;
         }
       }
-      if (changed || !existsSync4(filePath)) {
+      if (changed || !existsSync5(filePath)) {
         atomicWriteJson(filePath, next);
       }
       return next;
@@ -38544,295 +38905,8 @@ import { createHash as createHash2 } from "node:crypto";
 import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname as dirname2, isAbsolute, join as join6, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
+import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
-
-// lib/installer.mjs
-import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, rmSync } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { join as join5, resolve as resolve2 } from "node:path";
-var PLUGIN_NAME = "agy-usage-stats";
-var INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";
-var MIN_NODE_VERSION = [22, 13];
-var RUNTIME_FILES = Object.freeze([
-  "plugin.json",
-  "mcp_config.json",
-  "README.md",
-  "LICENSE",
-  "assets/logo.svg",
-  "rules/AGENTS.md",
-  "dist/server.mjs",
-  "dist/usage-app.html",
-  "lib/atomic-fs.mjs",
-  "lib/installer.mjs",
-  "scripts/uninstall.mjs"
-]);
-var CACHE_DATA_FILES = Object.freeze([
-  "db-events-cache.json",
-  "usage-history-cache.json",
-  "fx-rate.json",
-  "pricing.json",
-  "update-check.json"
-]);
-var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-var hasNonAscii = (value) => typeof value === "string" && /[^\x00-\x7f]/.test(value);
-var isAsciiNodePath = (value) => typeof value === "string" && value.length > 0 && !/[^\x20-\x7e]/.test(value) && /(?:^|[\\/])node\.exe$/i.test(value);
-function getEnvValue(env, name) {
-  if (!env || typeof env !== "object") return "";
-  if (typeof env[name] === "string") return env[name];
-  const lower = name.toLowerCase();
-  for (const [key, value] of Object.entries(env)) {
-    if (key.toLowerCase() === lower && typeof value === "string") return value;
-  }
-  return "";
-}
-function parseNodeVersion(value) {
-  const match = String(value || "").match(/v?(\d+)\.(\d+)(?:\.(\d+))?/i);
-  return match ? [Number(match[1]), Number(match[2])] : null;
-}
-function isSupportedNodeVersion(value) {
-  const version2 = parseNodeVersion(value);
-  return Boolean(version2 && (version2[0] > MIN_NODE_VERSION[0] || version2[0] === MIN_NODE_VERSION[0] && version2[1] >= MIN_NODE_VERSION[1]));
-}
-function defaultProbeNode(command) {
-  if (typeof command !== "string" || !command.trim() || /[\r\n]/.test(command)) {
-    return { exit: 1, version: "" };
-  }
-  let result;
-  if (/\.(?:cmd|bat)$/i.test(command)) {
-    if (command.includes('"')) return { exit: 1, version: "" };
-    result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${command}" --version"`], {
-      encoding: "utf8",
-      windowsHide: true,
-      windowsVerbatimArguments: true,
-      timeout: 5e3
-    });
-  } else {
-    result = spawnSync(command, ["--version"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 5e3
-    });
-  }
-  if (result.error) return { exit: 1, version: "" };
-  return { exit: result.status ?? 1, version: `${result.stdout || ""}${result.stderr || ""}` };
-}
-function defaultFindNodeInPath(env) {
-  const result = spawnSync("where.exe", ["node"], {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 5e3,
-    ...env ? { env } : {}
-  });
-  if (result.error || result.status !== 0) return [];
-  return String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-}
-function probeSucceeded(result) {
-  if (typeof result === "boolean") return result;
-  if (typeof result === "number") return result === 0;
-  if (result && typeof result === "object") {
-    if ("ok" in result) return Boolean(result.ok);
-    return Number(result.exit ?? result.status ?? result.exitCode) === 0;
-  }
-  return false;
-}
-function probeVersion(result) {
-  if (typeof result === "string") return result;
-  return String(result?.version ?? result?.stdout ?? "");
-}
-function resolveInstallPaths({ home = homedir2(), targetDir } = {}) {
-  const resolvedHome = resolve2(home);
-  const pluginDir2 = targetDir ? resolve2(targetDir) : join5(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
-  const dataDir2 = join5(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
-  return { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 };
-}
-function resolveWindowsNodeCommand({
-  platform = process.platform,
-  env = process.env,
-  home = homedir2(),
-  execPath = process.execPath,
-  probeNode = defaultProbeNode,
-  findNodeInPath = defaultFindNodeInPath
-} = {}) {
-  if (platform !== "win32") {
-    return { patched: false, command: "node", reason: "non-windows" };
-  }
-  const appData = getEnvValue(env, "APPDATA");
-  const userProfile = getEnvValue(env, "USERPROFILE");
-  const sidecarPath = appData ? join5(appData, "Antigravity", "bin", "agy-node.cmd") : null;
-  const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);
-  let brokenAgyNodeTrigger = false;
-  if (!nonAsciiTrigger && sidecarPath && existsSync5(sidecarPath)) {
-    try {
-      const res = probeNode(sidecarPath);
-      const versionText = probeVersion(res).trim();
-      brokenAgyNodeTrigger = !probeSucceeded(res) || versionText.length > 0 && !parseNodeVersion(versionText);
-    } catch {
-      brokenAgyNodeTrigger = true;
-    }
-  }
-  if (!nonAsciiTrigger && !brokenAgyNodeTrigger) {
-    return { patched: false, command: "node", reason: "not-needed" };
-  }
-  const trigger = nonAsciiTrigger ? "non-ascii-path" : "broken-agy-node";
-  const candidates = [];
-  const trimmedExec = typeof execPath === "string" ? execPath.trim() : "";
-  if (isAsciiNodePath(trimmedExec)) candidates.push(trimmedExec);
-  try {
-    for (const raw of findNodeInPath(env) || []) {
-      const candidate = typeof raw === "string" ? raw.trim() : "";
-      if (isAsciiNodePath(candidate)) candidates.push(candidate);
-    }
-  } catch {
-  }
-  const seen = /* @__PURE__ */ new Set();
-  for (const candidate of candidates) {
-    const key = candidate.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    try {
-      const res = probeNode(candidate);
-      if (probeSucceeded(res) && isSupportedNodeVersion(probeVersion(res))) {
-        return { patched: true, command: candidate, reason: "ascii-node", trigger };
-      }
-    } catch {
-    }
-  }
-  return {
-    patched: false,
-    command: "node",
-    reason: "node-not-found",
-    trigger,
-    warning: "\u68C0\u6D4B\u5230 Windows \u7528\u6237\u76EE\u5F55\u5305\u542B\u975E ASCII \u5B57\u7B26\u6216 Antigravity \u81EA\u5E26 agy-node.cmd \u65E0\u6CD5\u6B63\u5E38\u6267\u884C\uFF0C\u4F46\u672A\u627E\u5230\u53EF\u7528\u7684\u7EAF ASCII \u8DEF\u5F84 Node.js\uFF08>= 22.13\uFF09\u3002\u8BF7\u5C06 Node.js 22.13+ \u5B89\u88C5\u5230\u7EAF ASCII \u8DEF\u5F84\uFF08\u4F8B\u5982 C:\\Program Files\\nodejs\\\uFF09\u540E\u91CD\u65B0\u5B89\u88C5\u3002"
-  };
-}
-function readJson(path) {
-  return JSON.parse(readFileSync4(path, "utf8"));
-}
-function assertOwnedInstallDir(pluginDir2) {
-  if (!existsSync5(pluginDir2)) return;
-  const manifestPath = join5(pluginDir2, "plugin.json");
-  if (existsSync5(manifestPath)) {
-    const manifest = readJson(manifestPath);
-    if (manifest?.name !== PLUGIN_NAME) {
-      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF08${manifest?.name || "unknown"}\uFF09\uFF1A${pluginDir2}`);
-    }
-    return;
-  }
-  const installMetaPath = join5(pluginDir2, INSTALL_MANIFEST_FILE);
-  if (existsSync5(installMetaPath)) {
-    const meta3 = readJson(installMetaPath);
-    if (meta3?.name !== PLUGIN_NAME) {
-      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u9879\u76EE\uFF1A${pluginDir2}`);
-    }
-  }
-}
-function installPlugin({
-  source,
-  home = homedir2(),
-  targetDir,
-  platform = process.platform,
-  env = process.env,
-  execPath = process.execPath,
-  probeNode,
-  findNodeInPath
-} = {}) {
-  const sourceDir = resolve2(source);
-  const srcManifestPath = join5(sourceDir, "plugin.json");
-  if (!existsSync5(srcManifestPath)) {
-    throw new Error(`\u6E90\u76EE\u5F55\u7F3A\u5C11 plugin.json\uFF1A${sourceDir}`);
-  }
-  const srcManifest = readJson(srcManifestPath);
-  if (srcManifest?.name !== PLUGIN_NAME) {
-    throw new Error(`\u6E90\u76EE\u5F55\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D\uFF1A${srcManifest?.name || "unknown"}`);
-  }
-  const version2 = String(srcManifest.version || "1.0.0");
-  for (const rel of RUNTIME_FILES) {
-    if (!existsSync5(join5(sourceDir, rel))) {
-      throw new Error(`\u7F3A\u5C11\u8FD0\u884C\u6587\u4EF6\uFF1A${rel}\uFF08\u8BF7\u5148\u8FD0\u884C npm run build \u6216\u4F7F\u7528\u5B8C\u6574 Release \u5305\uFF09`);
-    }
-  }
-  const { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 } = resolveInstallPaths({ home, targetDir });
-  assertOwnedInstallDir(pluginDir2);
-  const nodeRes = resolveWindowsNodeCommand({
-    platform,
-    env,
-    home: resolvedHome,
-    execPath,
-    ...probeNode ? { probeNode } : {},
-    ...findNodeInPath ? { findNodeInPath } : {}
-  });
-  const plannedWrites = RUNTIME_FILES.map((rel) => {
-    const src = join5(sourceDir, rel);
-    const dst = join5(pluginDir2, rel);
-    let nextBytes = readFileSync4(src);
-    if (rel === "mcp_config.json" && nodeRes.patched) {
-      const mcpConfig = JSON.parse(nextBytes.toString("utf8"));
-      if (mcpConfig?.mcpServers?.["usage-stats"]) {
-        mcpConfig.mcpServers["usage-stats"].command = nodeRes.command;
-        nextBytes = Buffer.from(JSON.stringify(mcpConfig, null, 2) + "\n", "utf8");
-      }
-    }
-    return { rel, dst, nextBytes };
-  });
-  const files = plannedWrites.map(({ rel, nextBytes }) => ({
-    path: rel,
-    sha256: sha256(nextBytes)
-  }));
-  const installManifest = {
-    name: PLUGIN_NAME,
-    version: version2,
-    installedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    nodeCommand: nodeRes.command,
-    files
-  };
-  mkdirSync2(pluginDir2, { recursive: true });
-  const backups = [];
-  const manifestDst = join5(pluginDir2, INSTALL_MANIFEST_FILE);
-  try {
-    for (const item of plannedWrites) {
-      const existed = existsSync5(item.dst);
-      const prevBytes = existed ? readFileSync4(item.dst) : null;
-      backups.push({ dst: item.dst, existed, prevBytes });
-      atomicWriteFile(item.dst, item.nextBytes);
-    }
-    const manifestExisted = existsSync5(manifestDst);
-    const manifestPrevBytes = manifestExisted ? readFileSync4(manifestDst) : null;
-    backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });
-    atomicWriteJson(manifestDst, installManifest);
-    for (const file2 of files) {
-      const actual = sha256(readFileSync4(join5(pluginDir2, file2.path)));
-      if (actual !== file2.sha256) {
-        throw new Error(`\u5B89\u88C5\u540E\u6821\u9A8C\u5931\u8D25\uFF1A${file2.path}`);
-      }
-    }
-  } catch (err) {
-    for (let i = backups.length - 1; i >= 0; i--) {
-      const backup = backups[i];
-      try {
-        if (backup.existed && backup.prevBytes != null) {
-          atomicWriteFile(backup.dst, backup.prevBytes);
-        } else {
-          rmSync(backup.dst, { force: true });
-        }
-      } catch {
-      }
-    }
-    throw err;
-  }
-  return {
-    name: PLUGIN_NAME,
-    version: version2,
-    destination: pluginDir2,
-    dataDir: dataDir2,
-    nodeCommand: nodeRes.command,
-    nodeReason: nodeRes.reason,
-    ...nodeRes.warning ? { nodeWarning: nodeRes.warning } : {}
-  };
-}
-
-// lib/updater.mjs
 var DEFAULT_REPO = "melo7up/agy-usage-reply";
 var DEFAULT_RELEASE_API_URL = `https://api.github.com/repos/${DEFAULT_REPO}/releases/latest`;
 var UPDATE_CACHE_FILE = "update-check.json";
@@ -39457,7 +39531,18 @@ function createUpdateStore({
         if (typeof onBeforeWrite === "function") {
           onBeforeWrite();
         }
-        installPlugin({
+        let activeInstallPlugin = installPlugin;
+        const extractedInstallerPath = join6(extractedRoot, "lib", "installer.mjs");
+        if (existsSync6(extractedInstallerPath)) {
+          try {
+            const mod = await import(`${pathToFileURL(extractedInstallerPath).href}?t=${Date.now()}`);
+            if (typeof mod?.installPlugin === "function") {
+              activeInstallPlugin = mod.installPlugin;
+            }
+          } catch {
+          }
+        }
+        activeInstallPlugin({
           source: extractedRoot,
           targetDir: pluginDir2,
           ...home ? { home } : {},
@@ -39501,7 +39586,7 @@ function createUpdateStore({
 // src/server.mjs
 var APP_URI = "ui://agy-usage-stats/overview.html";
 var SERVER_NAME = "agy-usage-stats";
-var FALLBACK_VERSION = true ? "1.0.0" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.1.0" : "1.0.0";
 var HOST_LOCALE_FILE = "host-locale.json";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
@@ -39591,6 +39676,16 @@ var scriptDir = dirname3(fileURLToPath(import.meta.url));
 var pluginDir = resolve4(cleanPathArg(cli.pluginDir) || join7(scriptDir, ".."));
 var releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
 var runningVersion = readPluginVersion(pluginDir);
+try {
+  if (true) {
+    reconcileHookRuntimeFiles({
+      pluginDir,
+      hooksJsonText: '{\n  "turn-duration": {\n    "PostInvocation": [\n      {\n        "type": "command",\n        "command": "node dist/turn-duration-hook.mjs",\n        "timeout": 5\n      }\n    ]\n  }\n}\n',
+      hookScriptText: '// lib/turn-duration.mjs\nimport { existsSync, readFileSync } from "node:fs";\nimport { homedir } from "node:os";\nimport { join } from "node:path";\nfunction getDefaultPluginDataDir() {\n  return process.env.PLUGIN_DATA || join(homedir(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats");\n}\nfunction formatDurationMs(ms) {\n  const value = Number(ms);\n  if (!Number.isFinite(value) || value < 0) return "0s";\n  if (value < 1e3) return "<1s";\n  const totalSec = Math.round(value / 1e3);\n  if (totalSec < 60) return `${totalSec}s`;\n  if (totalSec < 3600) {\n    const m2 = Math.floor(totalSec / 60);\n    const s2 = totalSec % 60;\n    return s2 === 0 ? `${m2}m` : `${m2}m ${s2}s`;\n  }\n  const h = Math.floor(totalSec / 3600);\n  const rem = totalSec % 3600;\n  const m = Math.floor(rem / 60);\n  const s = rem % 60;\n  if (s === 0) return `${h}h ${m}m`;\n  return `${h}h ${m}m ${s}s`;\n}\nfunction formatTokenCount(value, unit = "compact") {\n  if (value == null || !Number.isFinite(Number(value))) return "-";\n  const v = Number(value);\n  if (unit === "zh") {\n    const strip = (s) => s.replace(/\\.0+$|(\\.\\d*[1-9])0+$/, "$1");\n    if (Math.abs(v) >= 1e8) return `${strip((v / 1e8).toFixed(2))}\\u4EBF`;\n    if (Math.abs(v) >= 1e4) return `${strip((v / 1e4).toFixed(Math.abs(v) >= 1e6 ? 1 : 2))}\\u4E07`;\n    return String(Math.round(v));\n  }\n  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);\n}\nfunction readTokenUnit(dataDir = getDefaultPluginDataDir()) {\n  if (!dataDir) return "compact";\n  try {\n    const prefsPath = join(dataDir, "preferences.json");\n    if (!existsSync(prefsPath)) return "compact";\n    const parsed = JSON.parse(readFileSync(prefsPath, "utf8"));\n    return (parsed == null ? void 0 : parsed.tokenUnit) === "zh" ? "zh" : "compact";\n  } catch {\n    return "compact";\n  }\n}\nfunction formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens = 0, tokenUnit = "compact" }) {\n  const dur = formatDurationMs(durationMs);\n  const parts = [`\\u23F1 \\u672C\\u8F6E\\u8017\\u65F6 ${dur}`, `${requestCount} \\u6B21\\u8BF7\\u6C42`];\n  if (Number.isFinite(totalTokens) && totalTokens > 0) {\n    parts.push(`${formatTokenCount(totalTokens, tokenUnit)} Token`);\n  }\n  return `\\`${parts.join(" \\xB7 ")}\\``;\n}\nfunction parseTranscriptLines(rawText) {\n  if (typeof rawText !== "string" || !rawText) return [];\n  const lines = rawText.split(/\\r?\\n/);\n  const steps = [];\n  for (const line of lines) {\n    const trimmed = line.trim();\n    if (!trimmed) continue;\n    try {\n      const parsed = JSON.parse(trimmed);\n      if (parsed && typeof parsed === "object") steps.push(parsed);\n    } catch {\n    }\n  }\n  return steps;\n}\nfunction unquoteArg(val) {\n  if (typeof val !== "string") return val;\n  const s = val.trim();\n  if (s.startsWith(\'"\') && s.endsWith(\'"\') || s.startsWith("[") && s.endsWith("]") || s.startsWith("{") && s.endsWith("}") || s === "true" || s === "false" || s === "null") {\n    try {\n      return JSON.parse(s);\n    } catch {\n      return val;\n    }\n  }\n  return val;\n}\nfunction isUiOnlySystemMessage(step) {\n  return Boolean(\n    (step == null ? void 0 : step.type) === "SYSTEM_MESSAGE" && step.source === "SYSTEM_SDK" && !step.error && (step.content === void 0 || step.content === null || step.content === "") && (!Array.isArray(step.media) || step.media.length === 0)\n  );\n}\nfunction hasPendingAsyncWork(turnSteps) {\n  const pendingTasks = /* @__PURE__ */ new Set();\n  const pendingSubagents = /* @__PURE__ */ new Set();\n  const knownSubagents = /* @__PURE__ */ new Set();\n  let lastCalls = [];\n  let callCursor = 0;\n  for (const step of turnSteps) {\n    if (step.type === "PLANNER_RESPONSE") {\n      lastCalls = Array.isArray(step.tool_calls) ? step.tool_calls : [];\n      callCursor = 0;\n    } else if (step.type === "GENERIC") {\n      const call = lastCalls[callCursor++] || null;\n      const name = (call == null ? void 0 : call.name) || "";\n      const args = (call == null ? void 0 : call.args) && typeof call.args === "object" ? call.args : {};\n      const txt = typeof step.content === "string" ? step.content : "";\n      const canStartTask = step.status === "RUNNING" || name === "run_command" || name === "schedule" || name === "run_workflow";\n      const taskMatch = canStartTask ? txt.match(/^(?:Created At:[^\\n]*\\r?\\n)?Tool is running as a background task with task id:\\s*([^\\s]+)/i) : null;\n      if (taskMatch) {\n        const isDaemon = unquoteArg(args.IsDaemon) === true;\n        if (!isDaemon) pendingTasks.add(taskMatch[1]);\n      }\n      if (name === "manage_task" && unquoteArg(args.Action) === "kill") {\n        const tid = String(unquoteArg(args.TaskId) || "");\n        if (tid) {\n          for (const existing of [...pendingTasks]) {\n            if (existing === tid || existing.endsWith(`/${tid}`)) pendingTasks.delete(existing);\n          }\n        }\n      }\n      const subMatch = name === "invoke_subagent" ? txt.match(/^(?:(?:Created|Completed) At:[^\\n]*\\r?\\n)*Created the following subagent:\\s*\\{[\\s\\S]*?"conversationId"\\s*:\\s*"([^"]+)"/i) : null;\n      if (subMatch) {\n        knownSubagents.add(subMatch[1]);\n        pendingSubagents.add(subMatch[1]);\n      }\n      if (name === "send_message" && (!step.status || step.status === "DONE") && !step.error) {\n        const rec = String(unquoteArg(args.Recipient) || "");\n        if (rec && knownSubagents.has(rec)) pendingSubagents.add(rec);\n      }\n      if (name === "manage_subagents") {\n        const action = unquoteArg(args.Action);\n        if (action === "kill_all") {\n          pendingSubagents.clear();\n        } else if (action === "kill") {\n          const ids = unquoteArg(args.ConversationIds);\n          if (Array.isArray(ids)) {\n            for (const id of ids) pendingSubagents.delete(String(id));\n          }\n        }\n      }\n    } else if (step.type === "SYSTEM_MESSAGE") {\n      const txt = typeof step.content === "string" ? step.content : "";\n      for (const m of txt.matchAll(/Task id "([^"]+)" (?:finished|failed|cancelled|canceled|terminated|stopped)/gi)) {\n        pendingTasks.delete(m[1]);\n      }\n      const msgMatches = [...txt.matchAll(/\\[Message\\]\\s+timestamp=[^\\s]+\\s+sender=([^\\s]+)/g)];\n      for (let i = 0; i < msgMatches.length; i++) {\n        const sender = msgMatches[i][1];\n        const blockStart = msgMatches[i].index;\n        const blockEnd = i + 1 < msgMatches.length ? msgMatches[i + 1].index : txt.length;\n        const block = txt.slice(blockStart, blockEnd);\n        if (pendingSubagents.has(sender)) {\n          pendingSubagents.delete(sender);\n        }\n        if (pendingTasks.has(sender) && !/is still running after/i.test(block)) {\n          pendingTasks.delete(sender);\n        }\n      }\n    }\n  }\n  return pendingTasks.size > 0 || pendingSubagents.size > 0;\n}\nfunction evaluatePostInvocation(hookInput, options = {}) {\n  var _a, _b, _c;\n  const transcriptPath = hookInput == null ? void 0 : hookInput.transcriptPath;\n  if (typeof transcriptPath !== "string" || !transcriptPath.trim()) return {};\n  let rawText;\n  try {\n    if (!existsSync(transcriptPath)) return {};\n    rawText = readFileSync(transcriptPath, "utf8");\n  } catch {\n    return {};\n  }\n  const steps = parseTranscriptLines(rawText);\n  if (!steps.length) return {};\n  let lastUserIdx = -1;\n  for (let i = steps.length - 1; i >= 0; i--) {\n    if (((_a = steps[i]) == null ? void 0 : _a.type) === "USER_INPUT") {\n      lastUserIdx = i;\n      break;\n    }\n  }\n  if (lastUserIdx < 0) return {};\n  const turnSteps = steps.slice(lastUserIdx);\n  let newestIdx = -1;\n  for (let i = turnSteps.length - 1; i >= 0; i--) {\n    if (!isUiOnlySystemMessage(turnSteps[i])) {\n      newestIdx = i;\n      break;\n    }\n  }\n  if (newestIdx < 0 || newestIdx < turnSteps.length - 1) return {};\n  const newest = turnSteps[newestIdx];\n  if (newest.type !== "PLANNER_RESPONSE") return {};\n  if (Array.isArray(newest.tool_calls) && newest.tool_calls.length > 0) return {};\n  if (newest.error) return {};\n  if (newest.status === "ERROR" || newest.status === "CANCELED" || newest.status === "CANCELLED") return {};\n  if (typeof newest.content !== "string" || !newest.content.trim()) return {};\n  if (Number.isInteger(hookInput.initialNumSteps) && Number.isInteger(newest.step_index) && newest.step_index < hookInput.initialNumSteps) {\n    return {};\n  }\n  if (hasPendingAsyncWork(turnSteps)) return {};\n  const plannerSteps = turnSteps.filter((step) => step.type === "PLANNER_RESPONSE");\n  if (!plannerSteps.length) return {};\n  let startMs = Date.parse(((_b = turnSteps[0]) == null ? void 0 : _b.created_at) || "");\n  if (!Number.isFinite(startMs)) {\n    startMs = Date.parse(((_c = plannerSteps[0]) == null ? void 0 : _c.created_at) || "");\n  }\n  if (!Number.isFinite(startMs)) return {};\n  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();\n  const durationMs = Math.max(0, nowMs - startMs);\n  const requestCount = plannerSteps.length;\n  const totalTokens = plannerSteps.reduce(\n    (sum, p) => sum + (Number(p.input_tokens) || 0) + (Number(p.cache_read_tokens) || 0) + (Number(p.output_tokens) || 0),\n    0\n  );\n  const dataDir = options.dataDir !== void 0 ? options.dataDir : getDefaultPluginDataDir();\n  const tokenUnit = readTokenUnit(dataDir);\n  const markdown = formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens, tokenUnit });\n  return {\n    injectSteps: [\n      {\n        systemMessage: {\n          systemMessage: "",\n          metadata: {\n            user_markdown: markdown\n          }\n        }\n      }\n    ]\n  };\n}\n\n// src/turn-duration-hook.mjs\nfunction readStdin() {\n  return new Promise((resolve) => {\n    const chunks = [];\n    process.stdin.on("data", (chunk) => chunks.push(chunk));\n    process.stdin.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));\n    process.stdin.on("error", () => resolve(""));\n  });\n}\nvoid (async () => {\n  try {\n    const raw = await readStdin();\n    const input = raw.trim() ? JSON.parse(raw) : {};\n    const result = evaluatePostInvocation(input, { dataDir: getDefaultPluginDataDir() });\n    process.stdout.write(`${JSON.stringify(result)}\n`);\n  } catch {\n    process.stdout.write("{}\\n");\n  }\n})();\n'
+    });
+  }
+} catch {
+}
 var htmlPath = resolve4(
   cleanPathArg(cli.htmlPath) || cleanPathArg(process.env.USAGE_STATS_APP_HTML) || join7(scriptDir, "usage-app.html")
 );
