@@ -1,6 +1,10 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps/app-with-deps';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const AUTO_POLL_INTERVAL_MS = 30000;
+const AUTO_REFRESH_COOLDOWN_MS = 2000;
+const POINTER_REFRESH_COOLDOWN_MS = 5000;
+const STALE_TOOL_RESULT_MS = 3000;
 
 const uiState = {
   payload: null,
@@ -11,7 +15,11 @@ const uiState = {
   selectedProjectId: null,
   projectsExpanded: false,
   customStart: '',
-  customEnd: ''
+  customEnd: '',
+  update: null,
+  updatePanelOpen: false,
+  updateBusy: false,
+  updateChecking: false
 };
 
 const RANGE_OPTIONS = [
@@ -31,6 +39,7 @@ const RANGE_LABELS = Object.fromEntries(RANGE_OPTIONS.filter(o => o.value).map(o
 const contentEl = document.getElementById('us-content');
 const errorEl = document.getElementById('us-error');
 const titleHeadingEl = document.getElementById('us-title');
+const versionBtnEl = document.getElementById('us-version-btn');
 const subtitleEl = document.getElementById('us-subtitle');
 const rangeDropdownEl = document.getElementById('us-range-dropdown');
 const rangeTriggerEl = document.getElementById('us-range-trigger');
@@ -40,6 +49,11 @@ const customDatesEl = document.getElementById('us-custom-dates');
 const dateStartEl = document.getElementById('us-date-start');
 const dateEndEl = document.getElementById('us-date-end');
 const rangeSummaryEl = document.getElementById('us-range-summary');
+const updatedAtEl = document.getElementById('us-updated-at');
+const updateBtnEl = document.getElementById('us-update-btn');
+const updateBtnLabelEl = document.getElementById('us-update-btn-label');
+const updateBannerEl = document.getElementById('us-update-banner');
+const updatePanelEl = document.getElementById('us-update-panel');
 const refreshBtn = document.getElementById('us-refresh');
 const refreshIcon = document.getElementById('us-refresh-icon');
 const tooltipEl = document.getElementById('us-tooltip');
@@ -78,6 +92,20 @@ function svgEl(tag, attrs = {}, children = []) {
 function formatDateInput(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatClockTime(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  const hms = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (sameDay) return hms;
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hms}`;
+}
+
+function formatFullDateTime(ms) {
+  const d = new Date(ms);
+  return `${formatDateInput(ms)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
 }
 
 function prefs() {
@@ -704,22 +732,271 @@ function syncControls() {
       ? `已同步官方最新定价（${checkedDate}）\n来源：aistudio.google.com & cloud.google.com`
       : `当前使用内置快照价表（${checkedDate || '未知日期'}），启动或点击刷新时会尝试同步官方定价`);
   }
+
+  if (updatedAtEl) {
+    const updatedAtMs = Number(uiState.payload?.updatedAtMs);
+    if (Number.isFinite(updatedAtMs) && updatedAtMs > 0) {
+      updatedAtEl.textContent = `统计于 ${formatClockTime(updatedAtMs)}`;
+      updatedAtEl.setAttribute('data-tip', `数据统计时间：${formatFullDateTime(updatedAtMs)}\n页面可见时每 30 秒自动增量刷新，点击「刷新」可强制全量重扫并同步价表`);
+    } else {
+      updatedAtEl.textContent = '正在加载…';
+      updatedAtEl.removeAttribute('data-tip');
+    }
+  }
 }
 
 function render() {
   syncControls();
-  contentEl.innerHTML = '';
   if (!uiState.payload) {
-    contentEl.appendChild(renderSkeleton());
+    contentEl.replaceChildren(renderSkeleton());
     return;
   }
   const p = uiState.payload;
-  contentEl.appendChild(renderMetrics(p));
-  contentEl.appendChild(renderHeatmap(p));
-  contentEl.appendChild(renderHealth(p));
-  contentEl.appendChild(renderDistribution(p));
-  contentEl.appendChild(renderProjects(p));
-  contentEl.appendChild(renderModelTable(p));
+  contentEl.replaceChildren(
+    renderMetrics(p),
+    renderHeatmap(p),
+    renderHealth(p),
+    renderDistribution(p),
+    renderProjects(p),
+    renderModelTable(p)
+  );
+}
+
+const PLUGIN_VERSION = typeof __AGY_PLUGIN_VERSION__ !== 'undefined' ? __AGY_PLUGIN_VERSION__ : '1.0.0';
+
+function fmtBytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${n} B`;
+}
+
+function updateReasonText(reason) {
+  if (reason === 'dev-repo') return '当前运行于源码开发目录，请使用 git pull 或手动更新。';
+  if (reason === 'unmanaged-dir') return '当前插件目录缺少安装清单，请手动下载 Release 包更新。';
+  if (reason === 'missing-asset') return '该 Release 缺少安装包或 SHA-256 校验文件，请前往 Release 页面手动下载。';
+  if (reason === 'offline') return '当前处于离线模式，无法检测或下载更新。';
+  return '';
+}
+
+function renderUpdateUi() {
+  const upd = uiState.update;
+  const currentVersion = upd?.currentVersion || PLUGIN_VERSION;
+  if (versionBtnEl) {
+    versionBtnEl.textContent = `v${currentVersion}`;
+  }
+
+  if (updateBannerEl) {
+    if (upd?.requiresRestart && upd.appliedVersion) {
+      updateBannerEl.hidden = false;
+      updateBannerEl.replaceChildren(
+        el('span', {}, [
+          el('strong', {}, `已更新至 v${upd.appliedVersion}`),
+          '：请在 Antigravity 的 ',
+          el('strong', {}, 'MCP Servers'),
+          ' 设置中刷新 ',
+          el('code', {}, 'agy-usage-stats_usage-stats'),
+          '，或重启 Antigravity 以生效。'
+        ])
+      );
+    } else {
+      updateBannerEl.hidden = true;
+      updateBannerEl.replaceChildren();
+    }
+  }
+
+  if (updateBtnEl && updateBtnLabelEl) {
+    const showBadge = Boolean(upd?.hasUpdate && !upd.isDismissed && !upd.requiresRestart);
+    updateBtnEl.hidden = !showBadge;
+    if (showBadge) {
+      updateBtnLabelEl.textContent = `新版本 v${upd.latestVersion}`;
+      updateBtnEl.title = `发现新版本 v${upd.latestVersion}，点击查看更新详情`;
+    }
+  }
+
+  if (!updatePanelEl) return;
+  if (!uiState.updatePanelOpen) {
+    updatePanelEl.hidden = true;
+    updatePanelEl.replaceChildren();
+    return;
+  }
+  updatePanelEl.hidden = false;
+
+  const closeBtn = el('button', {
+    type: 'button',
+    className: 'us-btn',
+    onClick: () => {
+      uiState.updatePanelOpen = false;
+      renderUpdateUi();
+    }
+  }, '收起');
+
+  const metaParts = [];
+  if (upd?.checkedAt) {
+    const checkedMs = Date.parse(upd.checkedAt);
+    if (Number.isFinite(checkedMs)) metaParts.push(`上次检查 ${formatClockTime(checkedMs)}`);
+  }
+  if (upd?.hasUpdate && upd.publishedAt) {
+    const pubMs = Date.parse(upd.publishedAt);
+    if (Number.isFinite(pubMs)) metaParts.push(`发布于 ${formatDateInput(pubMs)}`);
+  }
+  if (upd?.hasUpdate && upd.assetSize) {
+    const sizeText = fmtBytes(upd.assetSize);
+    if (sizeText) metaParts.push(sizeText);
+  }
+
+  const headTitle = upd?.requiresRestart
+    ? `已更新至 v${upd.appliedVersion}`
+    : upd?.hasUpdate
+      ? `发现新版本 v${currentVersion} → v${upd.latestVersion}`
+      : uiState.updateChecking
+        ? '正在检查更新…'
+        : upd?.status === 'offline'
+          ? '离线模式'
+          : `当前版本 v${currentVersion}`;
+
+  const bodyNodes = [
+    el('div', { className: 'us-update-head' }, [
+      el('div', { className: 'us-update-title' }, [
+        el('span', {}, headTitle),
+        metaParts.length ? el('span', { className: 'us-update-meta' }, metaParts.join(' · ')) : null
+      ]),
+      closeBtn
+    ])
+  ];
+
+  if (upd?.hasUpdate && upd.releaseNotes) {
+    bodyNodes.push(el('pre', { className: 'us-update-notes' }, upd.releaseNotes));
+  }
+
+  if (upd?.error) {
+    bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'error' }, upd.error));
+  } else if (upd?.requiresRestart) {
+    bodyNodes.push(el('div', { className: 'us-update-hint', 'data-tone': 'success' }, '磁盘文件已完成原子校验更新。为避免前后端版本错配，当前窗口继续使用旧版界面，刷新 MCP 或重启后将切换至新版。'));
+  } else if (upd?.hasUpdate) {
+    const reasonMsg = (!upd.canSelfUpdate || !upd.hasAsset) ? updateReasonText(upd.cannotUpdateReason) : '';
+    if (reasonMsg) {
+      bodyNodes.push(el('div', { className: 'us-update-hint' }, reasonMsg));
+    }
+  } else if (upd?.status === 'offline') {
+    bodyNodes.push(el('div', { className: 'us-update-hint' }, updateReasonText('offline')));
+  } else if (!uiState.updateChecking && upd?.status === 'up-to-date') {
+    bodyNodes.push(el('div', { className: 'us-update-hint' }, '当前已是最新版本。'));
+  }
+
+  const actions = [];
+  if (upd?.hasUpdate && !upd.requiresRestart && upd.canSelfUpdate && upd.hasAsset) {
+    actions.push(el('button', {
+      type: 'button',
+      className: 'us-btn us-btn-primary',
+      disabled: uiState.updateBusy,
+      onClick: () => { void applyPluginUpdate(); }
+    }, uiState.updateBusy ? '正在下载并校验…' : '立即更新'));
+  }
+  if (upd?.releaseUrl && /^https:\/\//i.test(upd.releaseUrl)) {
+    actions.push(el('button', {
+      type: 'button',
+      className: 'us-btn',
+      onClick: () => {
+        if (typeof app.openLink === 'function') {
+          void app.openLink({ url: upd.releaseUrl }).catch(() => {});
+        }
+      }
+    }, '查看 Release'));
+  }
+  if (upd?.hasUpdate && !upd.requiresRestart && !upd.isDismissed) {
+    actions.push(el('button', {
+      type: 'button',
+      className: 'us-btn',
+      disabled: uiState.updateBusy,
+      onClick: () => { void dismissPluginUpdate(upd.latestVersion); }
+    }, '忽略此版本'));
+  } else if (upd?.hasUpdate && upd.isDismissed && !upd.requiresRestart) {
+    actions.push(el('button', {
+      type: 'button',
+      className: 'us-btn',
+      disabled: uiState.updateBusy,
+      onClick: () => { void dismissPluginUpdate(null); }
+    }, '恢复提醒'));
+  }
+  if (!upd?.requiresRestart) {
+    actions.push(el('button', {
+      type: 'button',
+      className: 'us-btn',
+      disabled: uiState.updateBusy || uiState.updateChecking,
+      onClick: () => { void checkPluginUpdate({ force: true }); }
+    }, uiState.updateChecking ? '检查中…' : '重新检查'));
+  }
+
+  if (actions.length) {
+    bodyNodes.push(el('div', { className: 'us-update-actions' }, actions));
+  }
+  updatePanelEl.replaceChildren(...bodyNodes);
+}
+
+async function checkPluginUpdate({ force = false } = {}) {
+  if (!appConnected || uiState.updateChecking || uiState.updateBusy) return;
+  uiState.updateChecking = true;
+  renderUpdateUi();
+  try {
+    const result = await app.callServerTool({
+      name: 'check_plugin_update',
+      arguments: { force }
+    });
+    const state = result?.structuredContent;
+    if (state && typeof state === 'object') {
+      uiState.update = state;
+    }
+  } catch (err) {
+    if (uiState.update) {
+      uiState.update = { ...uiState.update, status: 'error', error: err?.message || '检查更新失败' };
+    }
+  } finally {
+    uiState.updateChecking = false;
+    renderUpdateUi();
+  }
+}
+
+async function dismissPluginUpdate(version) {
+  if (!appConnected || uiState.updateBusy) return;
+  try {
+    const result = await app.callServerTool({
+      name: 'check_plugin_update',
+      arguments: { dismissVersion: version }
+    });
+    const state = result?.structuredContent;
+    if (state && typeof state === 'object') {
+      uiState.update = state;
+    }
+    if (version) uiState.updatePanelOpen = false;
+    renderUpdateUi();
+  } catch {}
+}
+
+async function applyPluginUpdate() {
+  if (!appConnected || uiState.updateBusy || !uiState.update?.latestVersion) return;
+  uiState.updateBusy = true;
+  renderUpdateUi();
+  try {
+    const result = await app.callServerTool({
+      name: 'apply_plugin_update',
+      arguments: { version: uiState.update.latestVersion }
+    });
+    const state = result?.structuredContent;
+    if (state && typeof state === 'object') {
+      uiState.update = state;
+    }
+    if (result?.isError) {
+      const errText = result.content?.[0]?.text || '更新失败';
+      uiState.update = { ...(uiState.update || {}), status: 'error', error: errText };
+    }
+  } catch (err) {
+    uiState.update = { ...(uiState.update || {}), status: 'error', error: err?.message || '更新失败' };
+  } finally {
+    uiState.updateBusy = false;
+    renderUpdateUi();
+  }
 }
 
 function applyPayload(result) {
@@ -727,17 +1004,101 @@ function applyPayload(result) {
   if (data && data.summary) {
     uiState.payload = data;
     uiState.receivedInitial = true;
+    if (data.update && typeof data.update === 'object' && !uiState.updateBusy) {
+      uiState.update = data.update;
+    }
     setError('');
-    setLoading(false);
     render();
+    renderUpdateUi();
+    return data;
   }
+  return null;
 }
 
-const app = new App({ name: 'Usage', version: '1.0.0' }, {});
+const app = new App({ name: 'Usage', version: PLUGIN_VERSION }, {});
 
 let appConnected = false;
 let pendingHostLocale = null;
 let lastSyncedLang = null;
+let requestSeq = 0;
+let interactiveInFlightCount = 0;
+let silentInFlightCount = 0;
+let lastRefreshedAt = 0;
+let pendingAutoRefresh = false;
+let pollTimer = null;
+let isIntersecting = true;
+let wasVisible = false;
+
+function buildCurrentQueryArgs(overrides = {}) {
+  if (!uiState.payload) {
+    return { ...overrides };
+  }
+  const p = prefs();
+  const base = {
+    range: p.range,
+    ...(p.range === 'custom' && uiState.customStart && uiState.customEnd
+      ? { start: uiState.customStart, end: uiState.customEnd }
+      : {})
+  };
+  return { ...base, ...overrides };
+}
+
+function hasVisibleViewport() {
+  const w = window.innerWidth || document.documentElement?.getBoundingClientRect?.().width || 0;
+  const h = window.innerHeight || document.documentElement?.getBoundingClientRect?.().height || 0;
+  return w > 0 && h > 0;
+}
+
+function isPageVisible() {
+  return document.visibilityState !== 'hidden' && isIntersecting && hasVisibleViewport();
+}
+
+function stopPolling() {
+  if (pollTimer != null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function startPolling() {
+  if (!appConnected || !isPageVisible() || pollTimer != null) return;
+  pollTimer = setInterval(() => {
+    if (!isPageVisible()) {
+      stopPolling();
+      return;
+    }
+    const active = document.activeElement;
+    if (!rangeMenuEl.hidden || active === dateStartEl || active === dateEndEl) {
+      return;
+    }
+    void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+  }, AUTO_POLL_INTERVAL_MS);
+}
+
+function syncVisibility() {
+  const prevVisible = wasVisible;
+  const nowVisible = isPageVisible();
+  wasVisible = nowVisible;
+  if (nowVisible) {
+    startPolling();
+    if (!prevVisible) {
+      void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+    }
+  } else {
+    stopPolling();
+  }
+}
+
+function triggerAutoRefresh({ ignoreCooldown = false, cooldownMs = AUTO_REFRESH_COOLDOWN_MS } = {}) {
+  if (!uiState.receivedInitial) return;
+  if (!appConnected) {
+    pendingAutoRefresh = true;
+    return;
+  }
+  if (interactiveInFlightCount > 0 || silentInFlightCount > 0) return;
+  if (!ignoreCooldown && Date.now() - lastRefreshedAt < cooldownMs) return;
+  return queryServer(buildCurrentQueryArgs(), { silent: true });
+}
 
 function resolveHostLang(locale) {
   if (typeof locale !== 'string') return null;
@@ -770,23 +1131,44 @@ function syncHostLocale(rawLocale) {
   });
 }
 
-async function queryServer(args = {}) {
-  setLoading(true);
+async function queryServer(args = {}, { silent = false } = {}) {
+  const seq = ++requestSeq;
+  if (silent) {
+    silentInFlightCount++;
+  } else {
+    interactiveInFlightCount++;
+    setLoading(true);
+  }
   try {
     const result = await app.callServerTool({
       name: 'query_usage_overview',
       arguments: args
     });
+    if (seq !== requestSeq) return;
     if (result?.isError) {
-      const msg = result.content?.[0]?.text || '加载用量数据失败';
-      setError(msg);
+      if (!silent || !uiState.payload) {
+        const msg = result.content?.[0]?.text || '加载用量数据失败';
+        setError(msg);
+      }
       return;
     }
-    applyPayload(result);
+    if (applyPayload(result)) {
+      lastRefreshedAt = Date.now();
+    }
   } catch (err) {
-    setError(err?.message || '无法连接用量统计服务');
+    if (seq !== requestSeq) return;
+    if (!silent || !uiState.payload) {
+      setError(err?.message || '无法连接用量统计服务');
+    }
   } finally {
-    setLoading(false);
+    if (silent) {
+      silentInFlightCount = Math.max(0, silentInFlightCount - 1);
+    } else {
+      interactiveInFlightCount = Math.max(0, interactiveInFlightCount - 1);
+      if (interactiveInFlightCount === 0) {
+        setLoading(false);
+      }
+    }
   }
 }
 
@@ -798,8 +1180,44 @@ app.ontoolinput = () => {
   }
 };
 
+function isSameViewPayload(a, b) {
+  if (!a || !b) return false;
+  const pa = a.prefs || {};
+  const pb = b.prefs || {};
+  if (pa.range !== pb.range || pa.currency !== pb.currency || pa.tokenUnit !== pb.tokenUnit || pa.pricingMode !== pb.pricingMode) {
+    return false;
+  }
+  if (pa.range === 'custom') {
+    return a.range?.startDate === b.range?.startDate && a.range?.endDate === b.range?.endDate;
+  }
+  return true;
+}
+
 app.ontoolresult = result => {
-  applyPayload(result);
+  const data = result?.structuredContent || result;
+  if (!data || !data.summary) return;
+  const incomingUpdatedAt = Number(data.updatedAtMs);
+  const currentUpdatedAt = Number(uiState.payload?.updatedAtMs);
+  const isStaleReplay = uiState.payload &&
+    isSameViewPayload(uiState.payload, data) &&
+    Number.isFinite(incomingUpdatedAt) &&
+    Number.isFinite(currentUpdatedAt) &&
+    incomingUpdatedAt < currentUpdatedAt;
+
+  requestSeq++;
+  if (!isStaleReplay) {
+    applyPayload(data);
+  }
+  if (interactiveInFlightCount === 0) {
+    setLoading(false);
+  }
+  const effectiveUpdatedAt = isStaleReplay ? currentUpdatedAt : incomingUpdatedAt;
+  if (!Number.isFinite(effectiveUpdatedAt) || Date.now() - effectiveUpdatedAt >= STALE_TOOL_RESULT_MS) {
+    lastRefreshedAt = 0;
+    void triggerAutoRefresh({ ignoreCooldown: true });
+  } else {
+    lastRefreshedAt = Date.now();
+  }
 };
 
 app.onhostcontextchanged = ctx => {
@@ -871,15 +1289,90 @@ document.querySelectorAll('.us-seg[data-group]').forEach(group => {
 
 refreshBtn.addEventListener('click', () => {
   const p = prefs();
-  void queryServer({
+  void queryServer(buildCurrentQueryArgs({
     force: true,
-    range: p.range,
-    ...(p.range === 'custom' ? { start: uiState.customStart, end: uiState.customEnd } : {}),
     refreshFx: p.currency === 'CNY'
-  });
+  }));
 });
 
+if (updateBtnEl) {
+  updateBtnEl.addEventListener('click', () => {
+    uiState.updatePanelOpen = !uiState.updatePanelOpen;
+    renderUpdateUi();
+  });
+}
+
+if (versionBtnEl) {
+  versionBtnEl.addEventListener('click', () => {
+    if (uiState.updatePanelOpen) {
+      uiState.updatePanelOpen = false;
+      renderUpdateUi();
+    } else {
+      uiState.updatePanelOpen = true;
+      renderUpdateUi();
+      if (!uiState.update?.requiresRestart && !uiState.updateBusy) {
+        void checkPluginUpdate({ force: true });
+      }
+    }
+  });
+}
+
+document.addEventListener('visibilitychange', syncVisibility);
+window.addEventListener('resize', syncVisibility);
+window.addEventListener('focus', () => {
+  syncVisibility();
+  if (isPageVisible()) {
+    void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+  }
+});
+window.addEventListener('pageshow', () => {
+  syncVisibility();
+  if (isPageVisible()) {
+    void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+  }
+});
+window.addEventListener('pagehide', stopPolling);
+window.addEventListener('beforeunload', stopPolling);
+document.documentElement.addEventListener('pointerenter', () => {
+  syncVisibility();
+  if (isPageVisible()) {
+    void triggerAutoRefresh({ cooldownMs: POINTER_REFRESH_COOLDOWN_MS });
+  }
+});
+
+if (typeof ResizeObserver === 'function') {
+  const resizeObserver = new ResizeObserver(() => syncVisibility());
+  resizeObserver.observe(document.documentElement);
+}
+
+if (typeof IntersectionObserver === 'function') {
+  const appRootEl = document.getElementById('app');
+  if (appRootEl) {
+    const intersectionObserver = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      isIntersecting = Boolean(entry.isIntersecting);
+      syncVisibility();
+    }, { threshold: 0 });
+    intersectionObserver.observe(appRootEl);
+  }
+}
+
+const bootstrap = window.__US_BOOTSTRAP__;
+if (bootstrap && bootstrap.summary) {
+  uiState.payload = bootstrap;
+  uiState.receivedInitial = true;
+  if (bootstrap.update && typeof bootstrap.update === 'object') {
+    uiState.update = bootstrap.update;
+  }
+  setLoading(false);
+  const bootstrapUpdatedAt = Number(bootstrap.updatedAtMs);
+  lastRefreshedAt = Number.isFinite(bootstrapUpdatedAt) ? bootstrapUpdatedAt : Date.now();
+  try { delete window.__US_BOOTSTRAP__; } catch {}
+}
+
 render();
+renderUpdateUi();
 
 (async () => {
   try {
@@ -891,6 +1384,17 @@ render();
     const initialLocale = ctx?.locale || pendingHostLocale || (typeof navigator !== 'undefined' ? navigator.language : '');
     pendingHostLocale = null;
     if (initialLocale) syncHostLocale(initialLocale);
+    wasVisible = isPageVisible();
+    startPolling();
+    if (pendingAutoRefresh) {
+      pendingAutoRefresh = false;
+      void triggerAutoRefresh({ ignoreCooldown: true });
+    } else if (uiState.receivedInitial && Date.now() - lastRefreshedAt >= STALE_TOOL_RESULT_MS) {
+      void triggerAutoRefresh({ ignoreCooldown: true });
+    }
+    if (!uiState.update?.checkedAt && uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart) {
+      void checkPluginUpdate({ force: false });
+    }
     setTimeout(() => {
       if (!uiState.receivedInitial) {
         void queryServer({});

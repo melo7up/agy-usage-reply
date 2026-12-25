@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Read and validate version
+        id: meta
+        run: |
+          node --input-type=module <<'EOF'
+          import { appendFileSync, readFileSync } from 'node:fs';
+
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const plugin = JSON.parse(readFileSync('plugin.json', 'utf8'));
+          const pkgVer = String(pkg.version || '').trim();
+          const pluginVer = String(plugin.version || '').trim();
+
+          if (!pkgVer || pkgVer !== pluginVer) {
+            throw new Error(`版本号不一致：package.json (${pkgVer}) !== plugin.json (${pluginVer})`);
+          }
+          if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkgVer)) {
+            throw new Error(`版本号格式无效：${pkgVer}`);
+          }
+
+          const tag = `v${pkgVer}`;
+          const isPrerelease = pkgVer.includes('-');
+          const out = process.env.GITHUB_OUTPUT;
+          appendFileSync(out, `version=${pkgVer}\n`);
+          appendFileSync(out, `tag=${tag}\n`);
+          appendFileSync(out, `is_prerelease=${isPrerelease}\n`);
+          console.log(`Validated version ${pkgVer} (tag: ${tag}, prerelease: ${isPrerelease})`);
+          EOF
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build release package
+        run: npm run build:release
+
+      - name: Run tests
+        run: npm test
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping publish."
+            exit 0
+          fi
+
+          ZIP_PATH="release/agy-usage-stats-${TAG}.zip"
+          SHA_PATH="${ZIP_PATH}.sha256"
+          test -f "$ZIP_PATH" || { echo "Missing $ZIP_PATH" >&2; exit 1; }
+          test -f "$SHA_PATH" || { echo "Missing $SHA_PATH" >&2; exit 1; }
+
+          ARGS=(
+            release create "$TAG" "$ZIP_PATH" "$SHA_PATH"
+            --target "$GITHUB_SHA"
+            --title "Usage ${TAG}"
+            --generate-notes
+          )
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+
+          gh "${ARGS[@]}"

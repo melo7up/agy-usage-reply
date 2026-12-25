@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createSyntheticAppData } from './helpers/synthetic-db.mjs';
+import { INSTALL_MANIFEST_FILE, RUNTIME_FILES, installPlugin } from '../lib/installer.mjs';
+import { createSyntheticAppData, encodeGenerationBlob, encodeStepMetadata } from './helpers/synthetic-db.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serverPath = join(projectRoot, 'dist', 'server.mjs');
@@ -113,9 +117,13 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
     const openTool = toolsRes.tools.find(t => t.name === 'open_usage_overview');
     const queryTool = toolsRes.tools.find(t => t.name === 'query_usage_overview');
     const localeTool = toolsRes.tools.find(t => t.name === 'sync_usage_locale');
+    const checkUpdateTool = toolsRes.tools.find(t => t.name === 'check_plugin_update');
+    const applyUpdateTool = toolsRes.tools.find(t => t.name === 'apply_plugin_update');
     assert.ok(openTool, 'open_usage_overview should be registered');
     assert.ok(queryTool, 'query_usage_overview should be registered');
     assert.ok(localeTool, 'sync_usage_locale should be registered');
+    assert.ok(checkUpdateTool, 'check_plugin_update should be registered');
+    assert.ok(applyUpdateTool, 'apply_plugin_update should be registered');
     assert.equal(openTool.title, 'Usage');
     assert.equal(openTool._meta?.ui?.resourceUri, 'ui://agy-usage-stats/overview.html');
     assert.deepEqual(openTool._meta?.['com.google.antigravity/ui']?.entrypoints, [
@@ -124,6 +132,8 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
     ]);
     assert.deepEqual(queryTool._meta?.ui?.visibility, ['app']);
     assert.deepEqual(localeTool._meta?.ui?.visibility, ['app']);
+    assert.deepEqual(checkUpdateTool._meta?.ui?.visibility, ['app']);
+    assert.deepEqual(applyUpdateTool._meta?.ui?.visibility, ['app']);
 
     // 2. Verify resources/list and resources/read
     const resourcesRes = await rpc.request('resources/list', {});
@@ -138,6 +148,16 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
     assert.doesNotMatch(html, /<script[^>]+src=/i);
     assert.doesNotMatch(html, /<link[^>]+rel=["']stylesheet["']/i);
     assert.ok(html.includes('<title>Usage</title>'), 'HTML should contain Usage title');
+    assert.ok(html.includes('id="us-updated-at"'), 'HTML should include stats updated timestamp element');
+    assert.ok(html.includes('us-skel'), 'HTML should include built-in static skeleton markup');
+    assert.ok(html.includes('visibilitychange'), 'HTML should include visibilitychange auto-refresh listener');
+    assert.ok(html.includes('IntersectionObserver'), 'HTML should include IntersectionObserver visibility detection');
+    assert.ok(html.includes('ResizeObserver'), 'HTML should include ResizeObserver viewport detection');
+    const bootstrapMatch = html.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/);
+    assert.ok(bootstrapMatch, 'HTML should inline initial bootstrap JSON');
+    const bootstrap = JSON.parse(bootstrapMatch[1]);
+    assert.equal(bootstrap?.summary?.totalRequests, 3);
+    assert.ok(Number.isFinite(bootstrap?.updatedAtMs) && bootstrap.updatedAtMs > 0);
 
     // 3. Call open_usage_overview with empty args (entrypoint launch contract)
     const openCall = await rpc.request('tools/call', { name: 'open_usage_overview', arguments: {} });
@@ -147,12 +167,35 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
     assert.equal(openCall.structuredContent?.projects?.items?.[0]?.name, 'project-alpha');
     assert.ok((openCall.structuredContent?.pricing?.rateCount || 0) > 0, 'pricing.rateCount should be populated');
 
+    // 3b. Append a new request to conv-alpha.db and verify non-force query_usage_overview sees it immediately
+    const liveDb = new DatabaseSync(join(appDataDir, 'conversations', 'conv-alpha.db'));
+    liveDb.prepare('INSERT INTO steps (idx, step_type, status, metadata, step_payload) VALUES (?, ?, ?, ?, ?)')
+      .run(3, 1, 3, encodeStepMetadata(Date.now() - 60 * 1000), null);
+    liveDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)')
+      .run(2, encodeGenerationBlob({
+        requestId: 'req-live-increment',
+        modelName: 'Gemini 4 Neon (High)',
+        inputTokens: 600,
+        cacheReadTokens: 1200,
+        outputTokens: 250,
+        ttftMs: 300,
+        streamingMs: 800,
+        stepIndices: [3]
+      }));
+    liveDb.close();
+
+    const incrementalCall = await rpc.request('tools/call', {
+      name: 'query_usage_overview',
+      arguments: { range: '7d' }
+    });
+    assert.equal(incrementalCall.structuredContent?.summary?.totalRequests, 4);
+
     // 4. Call app-only query_usage_overview with persist=true
     const queryCall = await rpc.request('tools/call', {
       name: 'query_usage_overview',
       arguments: { range: '30d', currency: 'CNY', tokenUnit: 'zh', pricingMode: 'promo', persist: true }
     });
-    assert.equal(queryCall.structuredContent?.summary?.totalRequests, 4);
+    assert.equal(queryCall.structuredContent?.summary?.totalRequests, 5);
     assert.deepEqual(queryCall.structuredContent?.prefs, {
       range: '30d',
       currency: 'CNY',
@@ -265,6 +308,10 @@ test('MCP server switches and persists entrypoint title between Usage and 用量
       const updatedTools = await rpc.request('tools/list', {});
       const updatedOpen = updatedTools.tools.find(t => t.name === 'open_usage_overview');
       assert.equal(updatedOpen.title, '用量统计');
+      const zhHtmlRes = await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' });
+      const zhHtml = zhHtmlRes.contents?.[0]?.text || '';
+      assert.ok(zhHtml.includes('<title>用量统计</title>'), 'HTML title should match synced zh locale');
+      assert.ok(zhHtml.includes('<h1 id="us-title">用量统计</h1>'), 'HTML heading should match synced zh locale');
       assert.equal(updatedOpen._meta?.ui?.resourceUri, 'ui://agy-usage-stats/overview.html');
       assert.equal(updatedOpen._meta?.['ui/resourceUri'], 'ui://agy-usage-stats/overview.html');
       assert.deepEqual(updatedOpen._meta?.['com.google.antigravity/ui']?.entrypoints, [
@@ -332,6 +379,203 @@ test('MCP server switches and persists entrypoint title between Usage and 用量
       child2.kill('SIGTERM');
     }
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildSyntheticReleaseZip(version, htmlMarker) {
+  const prefix = `agy-usage-stats-v${version}/`;
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const rel of RUNTIME_FILES) {
+    let data = readFileSync(join(projectRoot, rel));
+    if (rel === 'plugin.json') {
+      const manifest = JSON.parse(data.toString('utf8'));
+      manifest.version = version;
+      data = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    } else if (rel === 'dist/usage-app.html') {
+      data = Buffer.from(data.toString('utf8').replace('</body>', `<!--${htmlMarker}--></body>`), 'utf8');
+    }
+    const filename = Buffer.from(prefix + rel, 'utf8');
+    const sum = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt32LE(sum, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(filename.length, 26);
+
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE((3 << 8) | 20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0x0800, 8);
+    cd.writeUInt32LE(sum, 16);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(filename.length, 28);
+    cd.writeUInt32LE(offset, 42);
+
+    locals.push(local, filename, data);
+    central.push(cd, filename);
+    offset += local.length + filename.length + data.length;
+  }
+  const directory = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(RUNTIME_FILES.length, 8);
+  eocd.writeUInt16LE(RUNTIME_FILES.length, 10);
+  eocd.writeUInt32LE(directory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, eocd]);
+}
+
+test('MCP server performs check_plugin_update, apply_plugin_update, pins old HTML, and boots into new version', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-usage-e2e-update-'));
+  const appDataDir = join(root, 'antigravity');
+  createSyntheticAppData(appDataDir);
+  const installed = installPlugin({ source: projectRoot, home: root, platform: 'darwin' });
+
+  const zipBytes = buildSyntheticReleaseZip('1.1.0', 'UPDATED_V1_1_0_MARKER');
+  const zipSha = createHash('sha256').update(zipBytes).digest('hex');
+
+  const httpServer = http.createServer((req, res) => {
+    const addr = httpServer.address();
+    const base = `http://127.0.0.1:${addr.port}`;
+    if (req.url === '/releases/latest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        tag_name: 'v1.1.0',
+        name: 'v1.1.0',
+        body: 'Test release notes',
+        html_url: 'https://github.com/melo7up/agy-usage-reply/releases/tag/v1.1.0',
+        published_at: '2026-12-25T02:00:00Z',
+        assets: [
+          {
+            name: 'agy-usage-stats-v1.1.0.zip',
+            size: zipBytes.length,
+            browser_download_url: `${base}/download/agy-usage-stats-v1.1.0.zip`
+          },
+          {
+            name: 'agy-usage-stats-v1.1.0.zip.sha256',
+            size: 96,
+            browser_download_url: `${base}/download/agy-usage-stats-v1.1.0.zip.sha256`
+          }
+        ]
+      }));
+      return;
+    }
+    if (req.url === '/download/agy-usage-stats-v1.1.0.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(zipBytes);
+      return;
+    }
+    if (req.url === '/download/agy-usage-stats-v1.1.0.zip.sha256') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(`${zipSha}  agy-usage-stats-v1.1.0.zip\n`);
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not Found');
+  });
+
+  await new Promise(res => httpServer.listen(0, '127.0.0.1', res));
+  const port = httpServer.address().port;
+  const apiUrl = `http://127.0.0.1:${port}/releases/latest`;
+  const installedServer = join(installed.destination, 'dist', 'server.mjs');
+
+  try {
+    const child1 = spawn(process.execPath, [
+      installedServer,
+      `--data-dir=${installed.dataDir}`,
+      `--app-data-dir=${appDataDir}`,
+      `--plugin-dir=${installed.destination}`,
+      `--release-api-url=${apiUrl}`
+    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+
+    try {
+      const rpc = createRpcClient(child1);
+      const init1 = await rpc.request('initialize', {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'test-client', version: '1.0.0' }
+      });
+      assert.equal(init1.serverInfo.version, '1.0.0');
+      rpc.notify('notifications/initialized', {});
+
+      // Prime HTML cache before update
+      const htmlBefore = (await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
+      assert.ok(!htmlBefore.includes('UPDATED_V1_1_0_MARKER'));
+
+      const checkRes = await rpc.request('tools/call', {
+        name: 'check_plugin_update',
+        arguments: { force: true }
+      });
+      assert.equal(checkRes.structuredContent?.hasUpdate, true);
+      assert.equal(checkRes.structuredContent?.latestVersion, '1.1.0');
+      assert.equal(checkRes.structuredContent?.canSelfUpdate, true);
+
+      const applyRes = await rpc.request('tools/call', {
+        name: 'apply_plugin_update',
+        arguments: { version: '1.1.0' }
+      });
+      assert.equal(applyRes.isError, undefined);
+      assert.equal(applyRes.structuredContent?.status, 'applied');
+      assert.equal(applyRes.structuredContent?.requiresRestart, true);
+      assert.equal(JSON.parse(readFileSync(join(installed.destination, 'plugin.json'), 'utf8')).version, '1.1.0');
+      assert.equal(JSON.parse(readFileSync(join(installed.destination, INSTALL_MANIFEST_FILE), 'utf8')).version, '1.1.0');
+
+      // Old running server must still return pinned old HTML with requiresRestart in bootstrap
+      const htmlAfter = (await rpc.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
+      assert.ok(!htmlAfter.includes('UPDATED_V1_1_0_MARKER'), 'old process must pin previous HTML template');
+      const bootstrapMatch = htmlAfter.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/);
+      assert.ok(bootstrapMatch);
+      const bootstrap = JSON.parse(bootstrapMatch[1]);
+      assert.equal(bootstrap?.update?.requiresRestart, true);
+      assert.equal(bootstrap?.update?.appliedVersion, '1.1.0');
+    } finally {
+      child1.kill('SIGTERM');
+    }
+
+    // Fresh server process boots into v1.1.0 and serves updated HTML
+    const child2 = spawn(process.execPath, [
+      installedServer,
+      '--offline',
+      `--data-dir=${installed.dataDir}`,
+      `--app-data-dir=${appDataDir}`,
+      `--plugin-dir=${installed.destination}`
+    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+
+    try {
+      const rpc2 = createRpcClient(child2);
+      const init2 = await rpc2.request('initialize', {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'test-client', version: '1.0.0' }
+      });
+      assert.equal(init2.serverInfo.version, '1.1.0');
+      rpc2.notify('notifications/initialized', {});
+      const htmlRestarted = (await rpc2.request('resources/read', { uri: 'ui://agy-usage-stats/overview.html' })).contents?.[0]?.text || '';
+      assert.ok(htmlRestarted.includes('UPDATED_V1_1_0_MARKER'), 'restarted server must serve updated HTML');
+    } finally {
+      child2.kill('SIGTERM');
+    }
+  } finally {
+    await new Promise(res => httpServer.close(res));
     rmSync(root, { recursive: true, force: true });
   }
 });

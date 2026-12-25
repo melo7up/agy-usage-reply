@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,16 +6,17 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
-import { getDefaultAppDataDir } from '../lib/analytics.mjs';
+import { getDefaultAppDataDir, usageDashboard } from '../lib/analytics.mjs';
 import { atomicWriteJson } from '../lib/atomic-fs.mjs';
 import { RANGE_PRESETS } from '../lib/dashboard.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { CURRENCIES, PRICING_MODES, TOKEN_UNITS, createPreferencesStore } from '../lib/preferences.mjs';
 import { createExchangeRateStore, createPricingStore } from '../lib/pricing.mjs';
+import { createUpdateStore } from '../lib/updater.mjs';
 
 const APP_URI = 'ui://agy-usage-stats/overview.html';
 const SERVER_NAME = 'agy-usage-stats';
-const SERVER_VERSION = '1.0.0';
+const FALLBACK_VERSION = typeof __AGY_PLUGIN_VERSION__ !== 'undefined' ? __AGY_PLUGIN_VERSION__ : '1.0.0';
 const HOST_LOCALE_FILE = 'host-locale.json';
 
 function normalizeLocale(value) {
@@ -86,8 +87,22 @@ function parseArgs(argv) {
     else if (arg.startsWith('--data-dir=')) opts.dataDir = arg.slice('--data-dir='.length).trim();
     else if (arg.startsWith('--app-data-dir=')) opts.appDataDir = arg.slice('--app-data-dir='.length).trim();
     else if (arg.startsWith('--html-path=')) opts.htmlPath = arg.slice('--html-path='.length).trim();
+    else if (arg.startsWith('--plugin-dir=')) opts.pluginDir = arg.slice('--plugin-dir='.length).trim();
+    else if (arg.startsWith('--release-api-url=')) opts.releaseApiUrl = arg.slice('--release-api-url='.length).trim();
   }
   return opts;
+}
+
+function readPluginVersion(dir) {
+  try {
+    const manifestPath = join(dir, 'plugin.json');
+    if (!existsSync(manifestPath)) return FALLBACK_VERSION;
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const ver = typeof parsed?.version === 'string' ? parsed.version.trim() : '';
+    return ver || FALLBACK_VERSION;
+  } catch {
+    return FALLBACK_VERSION;
+  }
 }
 
 const cli = parseArgs(process.argv.slice(2));
@@ -99,6 +114,9 @@ const dataDir = resolve(
 );
 const appDataDir = resolve(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir());
 const scriptDir = dirname(fileURLToPath(import.meta.url));
+const pluginDir = resolve(cleanPathArg(cli.pluginDir) || join(scriptDir, '..'));
+const releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
+const runningVersion = readPluginVersion(pluginDir);
 const htmlPath = resolve(
   cleanPathArg(cli.htmlPath) ||
   cleanPathArg(process.env.USAGE_STATS_APP_HTML) ||
@@ -109,6 +127,13 @@ const prefsStore = createPreferencesStore(dataDir);
 const pricingStore = createPricingStore(dataDir);
 const fxStore = createExchangeRateStore(dataDir);
 const localeStore = createHostLocaleStore(dataDir);
+const updateStore = createUpdateStore({
+  dataDir,
+  pluginDir,
+  currentVersion: runningVersion,
+  offline,
+  ...(releaseApiUrl ? { releaseApiUrl } : {})
+});
 let currentLang = localeStore.get() || detectSystemLanguage();
 const initialTitle = titleForLanguage(currentLang);
 
@@ -117,11 +142,12 @@ const delay = ms => new Promise(res => {
   timer.unref?.();
 });
 
-// Sync latest official model pricing on every fresh server startup without blocking MCP handshake.
+// Sync latest official model pricing and check plugin updates on startup without blocking MCP handshake.
 let bootPricingPromise = null;
 if (!offline) {
   bootPricingPromise = pricingStore.refreshSafe({ force: true });
   bootPricingPromise.finally(() => { bootPricingPromise = null; });
+  void updateStore.checkSafe({ force: false });
 }
 
 const rangeSchema = z.enum(RANGE_PRESETS).optional();
@@ -156,19 +182,22 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
     });
   }
   if (!offline) {
-    if (bootPricingPromise) {
-      await Promise.race([bootPricingPromise, delay(2500)]);
-    } else if (input.force === true) {
+    if (input.force === true) {
       await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4000)]);
-    } else if (pricingStore.isStale()) {
+    } else if (!bootPricingPromise && pricingStore.isStale()) {
       void pricingStore.refreshSafe({ force: false });
     }
   }
   const effectiveCurrency = input.currency || prefsStore.get().currency;
   if (!offline && (effectiveCurrency === 'CNY' || input.refreshFx)) {
-    if (input.refreshFx || fxStore.isStale()) {
-      await fxStore.refresh({ force: Boolean(input.refreshFx) }).catch(() => {});
+    if (input.refreshFx === true) {
+      await fxStore.refresh({ force: true }).catch(() => {});
+    } else if (fxStore.isStale()) {
+      void fxStore.refresh({ force: false }).catch(() => {});
     }
+  }
+  if (!offline && updateStore.isStale()) {
+    void updateStore.checkSafe({ force: false });
   }
   const payload = buildOverviewPayload({
     appDataDir,
@@ -178,6 +207,7 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
     prefsStore,
     query: input
   });
+  payload.update = updateStore.getState();
   return {
     content: [{ type: 'text', text: formatOverviewTextSummary(payload) }],
     structuredContent: payload
@@ -186,7 +216,7 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
 
 const server = new McpServer({
   name: SERVER_NAME,
-  version: SERVER_VERSION
+  version: runningVersion
 });
 
 const openTool = registerAppTool(
@@ -245,6 +275,132 @@ registerAppTool(
   async args => handleOverviewQuery(args, { isApp: true })
 );
 
+registerAppTool(
+  server,
+  'check_plugin_update',
+  {
+    title: '检查插件更新',
+    description: '仅供用量统计页面内部调用，用于检查 GitHub Releases 是否有新版本或忽略指定版本提示。',
+    inputSchema: {
+      force: z.boolean().optional().describe('是否忽略缓存强制向 GitHub 检查更新'),
+      dismissVersion: z.string().nullable().optional().describe('忽略指定版本号的提示（传 null 清除忽略）')
+    },
+    _meta: {
+      ui: { visibility: ['app'] }
+    }
+  },
+  async args => {
+    const input = args && typeof args === 'object' ? args : {};
+    const state = input.dismissVersion !== undefined
+      ? updateStore.dismissVersion(input.dismissVersion)
+      : await updateStore.checkSafe({ force: input.force === true });
+    const summary = state.requiresRestart
+      ? `已更新至 v${state.appliedVersion}，请刷新 MCP 或重启 Antigravity 生效`
+      : state.hasUpdate
+        ? `发现新版本 v${state.latestVersion}`
+        : state.status === 'offline'
+          ? '离线模式，未检查更新'
+          : state.error || `当前已是最新版本 v${state.currentVersion}`;
+    return {
+      content: [{ type: 'text', text: summary }],
+      structuredContent: state
+    };
+  }
+);
+
+registerAppTool(
+  server,
+  'apply_plugin_update',
+  {
+    title: '应用插件更新',
+    description: '仅供用量统计页面内部调用，用于下载、校验 SHA-256 并原子覆盖安装最新插件版本。',
+    inputSchema: {
+      version: z.string().optional().describe('期望安装的目标版本号')
+    },
+    _meta: {
+      ui: { visibility: ['app'] }
+    }
+  },
+  async args => {
+    try {
+      const state = await updateStore.applyUpdate({
+        expectedVersion: args?.version,
+        onBeforeWrite: pinHtmlTemplate
+      });
+      return {
+        content: [{ type: 'text', text: `已更新至 v${state.appliedVersion}，请在 MCP Servers 设置中刷新 agy-usage-stats_usage-stats 或重启 Antigravity 以生效。` }],
+        structuredContent: state
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: err?.message || '更新失败' }],
+        structuredContent: updateStore.getState()
+      };
+    }
+  }
+);
+
+let cachedHtmlTemplate = null;
+let htmlTemplatePinned = false;
+
+function pinHtmlTemplate() {
+  try {
+    readHtmlTemplate();
+  } catch {}
+  htmlTemplatePinned = true;
+}
+
+function readHtmlTemplate() {
+  if (htmlTemplatePinned && cachedHtmlTemplate) {
+    return cachedHtmlTemplate.text;
+  }
+  let stamp = '';
+  try {
+    const st = statSync(htmlPath);
+    stamp = `${st.mtimeMs}:${st.size}`;
+  } catch {}
+  if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {
+    return cachedHtmlTemplate.text;
+  }
+  const text = readFileSync(htmlPath, 'utf8');
+  cachedHtmlTemplate = { path: htmlPath, stamp, text };
+  return text;
+}
+
+function serializeInlineJson(value) {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+}
+
+function renderAppHtml() {
+  const title = titleForLanguage(currentLang);
+  let html = readHtmlTemplate()
+    .replace('<title>Usage</title>', () => `<title>${title}</title>`)
+    .replace('<h1 id="us-title">Usage</h1>', () => `<h1 id="us-title">${title}</h1>`);
+  if (html.includes('/*__INITIAL_BOOTSTRAP__*/null')) {
+    let bootstrapJson = 'null';
+    try {
+      const payload = buildOverviewPayload({
+        appDataDir,
+        dataDir,
+        pricingStore,
+        fxStore,
+        prefsStore,
+        query: {}
+      });
+      payload.update = updateStore.getState();
+      bootstrapJson = serializeInlineJson(payload);
+    } catch {}
+    html = html.replace('/*__INITIAL_BOOTSTRAP__*/null', () => bootstrapJson);
+  }
+  return html;
+}
+
 registerAppResource(
   server,
   '用量统计概览界面',
@@ -256,7 +412,7 @@ registerAppResource(
     }
   },
   async () => {
-    const html = readFileSync(htmlPath, 'utf8');
+    const html = renderAppHtml();
     return {
       contents: [
         {
@@ -274,3 +430,10 @@ registerAppResource(
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
+
+const warmupTimer = setTimeout(() => {
+  try {
+    usageDashboard(appDataDir, { cacheDir: dataDir });
+  } catch {}
+}, 0);
+warmupTimer.unref?.();

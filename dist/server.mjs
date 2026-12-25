@@ -2990,7 +2990,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve3.call(this, root, ref);
+      let _sch = resolve5.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -3017,7 +3017,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve3(root, ref) {
+    function resolve5(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3881,7 +3881,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve3(baseURI, relativeURI, options) {
+    function resolve5(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -3917,50 +3917,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative, options, skipNormalization) {
+    function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse3(serialize(base, options), options);
-        relative = parse3(serialize(relative, options), options);
+        relative2 = parse3(serialize(relative2, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative.scheme) {
-        target.scheme = relative.scheme;
-        target.userinfo = relative.userinfo;
-        target.host = relative.host;
-        target.port = relative.port;
-        target.path = removeDotSegments(relative.path || "");
-        target.query = relative.query;
+      if (!options.tolerant && relative2.scheme) {
+        target.scheme = relative2.scheme;
+        target.userinfo = relative2.userinfo;
+        target.host = relative2.host;
+        target.port = relative2.port;
+        target.path = removeDotSegments(relative2.path || "");
+        target.query = relative2.query;
       } else {
-        if (relative.userinfo !== void 0 || relative.host !== void 0 || relative.port !== void 0) {
-          target.userinfo = relative.userinfo;
-          target.host = relative.host;
-          target.port = relative.port;
-          target.path = removeDotSegments(relative.path || "");
-          target.query = relative.query;
+        if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
+          target.userinfo = relative2.userinfo;
+          target.host = relative2.host;
+          target.port = relative2.port;
+          target.path = removeDotSegments(relative2.path || "");
+          target.query = relative2.query;
         } else {
-          if (!relative.path) {
+          if (!relative2.path) {
             target.path = base.path;
-            if (relative.query !== void 0) {
-              target.query = relative.query;
+            if (relative2.query !== void 0) {
+              target.query = relative2.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative.path[0] === "/") {
-              target.path = removeDotSegments(relative.path);
+            if (relative2.path[0] === "/") {
+              target.path = removeDotSegments(relative2.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative.path;
+                target.path = "/" + relative2.path;
               } else if (!base.path) {
-                target.path = relative.path;
+                target.path = relative2.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative.query;
+            target.query = relative2.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3968,7 +3968,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative.fragment;
+      target.fragment = relative2.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -4272,7 +4272,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve3,
+      resolve: resolve5,
       resolveComponent,
       equal,
       serialize,
@@ -7262,9 +7262,9 @@ var require_dist = __commonJS({
 });
 
 // src/server.mjs
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { dirname as dirname2, join as join5, resolve as resolve2 } from "node:path";
+import { existsSync as existsSync7, readFileSync as readFileSync6, statSync as statSync3 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname3, join as join7, resolve as resolve4 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
@@ -15966,7 +15966,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve3) {
+function isRecursive(inst, stack, resolve5) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -15976,7 +15976,7 @@ function isRecursive(inst, stack, resolve3) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve3);
+      const answer = isRecursive(child, stack, resolve5);
       if (answer > result)
         result = answer;
     }
@@ -15987,7 +15987,7 @@ function isRecursive(inst, stack, resolve3) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -16051,7 +16051,7 @@ function isRecursive(inst, stack, resolve3) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -34534,7 +34534,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve3) => setTimeout(resolve3, pollInterval));
+        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -34551,7 +34551,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve3, reject) => {
+    return new Promise((resolve5, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -34629,7 +34629,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve3(parseResult.data);
+            resolve5(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -34891,12 +34891,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve3, reject) => {
+    return new Promise((resolve5, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve3, interval);
+      const timeoutId = setTimeout(resolve5, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -36036,7 +36036,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve3) => setTimeout(resolve3, pollInterval));
+      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -36700,12 +36700,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve3) => {
+    return new Promise((resolve5) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve3();
+        resolve5();
       } else {
-        this._stdout.once("drain", resolve3);
+        this._stdout.once("drain", resolve5);
       }
     });
   }
@@ -37574,7 +37574,7 @@ function summarizeProjects(requests = []) {
 }
 
 // lib/analytics.mjs
-var DASHBOARD_CACHE_TTL_MS = 3e4;
+var DASHBOARD_CACHE_TTL_MS = 0;
 var DB_FILE_NAME_RE = /^[\w-]+\.db$/;
 var DB_CACHE_VERSION = 3;
 var DB_CACHE_FLUSH_INTERVAL_MS = 3e5;
@@ -37807,9 +37807,6 @@ function usageDashboard(appDataDir2 = getDefaultAppDataDir(), options = {}) {
     files = readdirSync(convDir).filter((name) => DB_FILE_NAME_RE.test(name));
   } catch {
   }
-  const parsedIds = /* @__PURE__ */ new Set();
-  const liveEvents = [];
-  const unique = /* @__PURE__ */ new Map();
   const dirActiveFiles = /* @__PURE__ */ new Set();
   let dirChanged = false;
   let dirParsedCount = 0;
@@ -37827,11 +37824,6 @@ function usageDashboard(appDataDir2 = getDefaultAppDataDir(), options = {}) {
       dirChanged = true;
       dirParsedCount++;
     }
-    parsedIds.add(id);
-    for (const event of cached2.events) {
-      liveEvents.push(event);
-      if (!unique.has(event.id)) unique.set(event.id, event);
-    }
   }
   const dirPrefix = convDir.endsWith(sep) ? convDir : convDir + sep;
   for (const cachedPath of fileEventsCache.keys()) {
@@ -37845,16 +37837,36 @@ function usageDashboard(appDataDir2 = getDefaultAppDataDir(), options = {}) {
   const archivePath = join2(cacheDir, "usage-history-cache.json");
   const archiveStamp = fileStamp(archivePath);
   const memArchive = archiveMemCache.get(cacheDir);
+  const archiveFresh = !force && !dirChanged && memArchive && memArchive.stamp === archiveStamp && nowMs - memArchive.at < ARCHIVE_MEM_TTL_MS;
+  const dbCachePath = join2(cacheDir, "db-events-cache.json");
+  if (diskDirtyDirs.has(cacheDir) && (files.length > 0 || existsSync2(dbCachePath)) && (dirChanged && force || dirParsedCount >= 10 || files.length === 0 || nowMs - (diskFlushAt.get(cacheDir) || 0) >= DB_CACHE_FLUSH_INTERVAL_MS)) {
+    saveDbEventsCache(cacheDir, convDir, files);
+  }
+  if (archiveFresh && cache2?.key === cacheKey && cache2.value) {
+    const value2 = { ...cache2.value, updatedAtMs: nowMs };
+    cache2 = { key: cacheKey, at: nowMs, value: value2 };
+    return value2;
+  }
+  const parsedIds = /* @__PURE__ */ new Set();
+  const liveEvents = [];
+  const unique = /* @__PURE__ */ new Map();
+  for (const file2 of files) {
+    const databasePath = join2(convDir, file2);
+    const cached2 = fileEventsCache.get(databasePath);
+    if (!cached2) continue;
+    const id = file2.slice(0, -3);
+    parsedIds.add(id);
+    for (const event of cached2.events) {
+      liveEvents.push(event);
+      if (!unique.has(event.id)) unique.set(event.id, event);
+    }
+  }
   let archivedEvents;
-  if (!force && !dirChanged && memArchive && memArchive.stamp === archiveStamp && nowMs - memArchive.at < ARCHIVE_MEM_TTL_MS) {
+  if (archiveFresh) {
     archivedEvents = memArchive.events;
   } else {
     archivedEvents = mergeUsageArchive(cacheDir, parsedIds, liveEvents, nowMs);
     archiveMemCache.set(cacheDir, { at: nowMs, stamp: fileStamp(archivePath), events: archivedEvents });
-  }
-  const dbCachePath = join2(cacheDir, "db-events-cache.json");
-  if (diskDirtyDirs.has(cacheDir) && (files.length > 0 || existsSync2(dbCachePath)) && (dirChanged && force || dirParsedCount >= 10 || files.length === 0 || nowMs - (diskFlushAt.get(cacheDir) || 0) >= DB_CACHE_FLUSH_INTERVAL_MS)) {
-    saveDbEventsCache(cacheDir, convDir, files);
   }
   for (const event of archivedEvents) {
     if (!parsedIds.has(event.conversationId) && !unique.has(event.id)) unique.set(event.id, event);
@@ -38527,10 +38539,969 @@ function formatOverviewTextSummary(payload) {
   return lines.join("\n");
 }
 
+// lib/updater.mjs
+import { createHash as createHash2 } from "node:crypto";
+import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname as dirname2, isAbsolute, join as join6, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
+import { inflateRawSync } from "node:zlib";
+
+// lib/installer.mjs
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, rmSync } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { join as join5, resolve as resolve2 } from "node:path";
+var PLUGIN_NAME = "agy-usage-stats";
+var INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";
+var MIN_NODE_VERSION = [22, 13];
+var RUNTIME_FILES = Object.freeze([
+  "plugin.json",
+  "mcp_config.json",
+  "README.md",
+  "LICENSE",
+  "assets/logo.svg",
+  "rules/AGENTS.md",
+  "dist/server.mjs",
+  "dist/usage-app.html",
+  "lib/atomic-fs.mjs",
+  "lib/installer.mjs",
+  "scripts/uninstall.mjs"
+]);
+var CACHE_DATA_FILES = Object.freeze([
+  "db-events-cache.json",
+  "usage-history-cache.json",
+  "fx-rate.json",
+  "pricing.json",
+  "update-check.json"
+]);
+var sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+var hasNonAscii = (value) => typeof value === "string" && /[^\x00-\x7f]/.test(value);
+var isAsciiNodePath = (value) => typeof value === "string" && value.length > 0 && !/[^\x20-\x7e]/.test(value) && /(?:^|[\\/])node\.exe$/i.test(value);
+function getEnvValue(env, name) {
+  if (!env || typeof env !== "object") return "";
+  if (typeof env[name] === "string") return env[name];
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === lower && typeof value === "string") return value;
+  }
+  return "";
+}
+function parseNodeVersion(value) {
+  const match = String(value || "").match(/v?(\d+)\.(\d+)(?:\.(\d+))?/i);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+function isSupportedNodeVersion(value) {
+  const version2 = parseNodeVersion(value);
+  return Boolean(version2 && (version2[0] > MIN_NODE_VERSION[0] || version2[0] === MIN_NODE_VERSION[0] && version2[1] >= MIN_NODE_VERSION[1]));
+}
+function defaultProbeNode(command) {
+  if (typeof command !== "string" || !command.trim() || /[\r\n]/.test(command)) {
+    return { exit: 1, version: "" };
+  }
+  let result;
+  if (/\.(?:cmd|bat)$/i.test(command)) {
+    if (command.includes('"')) return { exit: 1, version: "" };
+    result = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `""${command}" --version"`], {
+      encoding: "utf8",
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+      timeout: 5e3
+    });
+  } else {
+    result = spawnSync(command, ["--version"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 5e3
+    });
+  }
+  if (result.error) return { exit: 1, version: "" };
+  return { exit: result.status ?? 1, version: `${result.stdout || ""}${result.stderr || ""}` };
+}
+function defaultFindNodeInPath(env) {
+  const result = spawnSync("where.exe", ["node"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 5e3,
+    ...env ? { env } : {}
+  });
+  if (result.error || result.status !== 0) return [];
+  return String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+function probeSucceeded(result) {
+  if (typeof result === "boolean") return result;
+  if (typeof result === "number") return result === 0;
+  if (result && typeof result === "object") {
+    if ("ok" in result) return Boolean(result.ok);
+    return Number(result.exit ?? result.status ?? result.exitCode) === 0;
+  }
+  return false;
+}
+function probeVersion(result) {
+  if (typeof result === "string") return result;
+  return String(result?.version ?? result?.stdout ?? "");
+}
+function resolveInstallPaths({ home = homedir2(), targetDir } = {}) {
+  const resolvedHome = resolve2(home);
+  const pluginDir2 = targetDir ? resolve2(targetDir) : join5(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
+  const dataDir2 = join5(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
+  return { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 };
+}
+function resolveWindowsNodeCommand({
+  platform = process.platform,
+  env = process.env,
+  home = homedir2(),
+  execPath = process.execPath,
+  probeNode = defaultProbeNode,
+  findNodeInPath = defaultFindNodeInPath
+} = {}) {
+  if (platform !== "win32") {
+    return { patched: false, command: "node", reason: "non-windows" };
+  }
+  const appData = getEnvValue(env, "APPDATA");
+  const userProfile = getEnvValue(env, "USERPROFILE");
+  const sidecarPath = appData ? join5(appData, "Antigravity", "bin", "agy-node.cmd") : null;
+  const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);
+  let brokenAgyNodeTrigger = false;
+  if (!nonAsciiTrigger && sidecarPath && existsSync5(sidecarPath)) {
+    try {
+      const res = probeNode(sidecarPath);
+      const versionText = probeVersion(res).trim();
+      brokenAgyNodeTrigger = !probeSucceeded(res) || versionText.length > 0 && !parseNodeVersion(versionText);
+    } catch {
+      brokenAgyNodeTrigger = true;
+    }
+  }
+  if (!nonAsciiTrigger && !brokenAgyNodeTrigger) {
+    return { patched: false, command: "node", reason: "not-needed" };
+  }
+  const trigger = nonAsciiTrigger ? "non-ascii-path" : "broken-agy-node";
+  const candidates = [];
+  const trimmedExec = typeof execPath === "string" ? execPath.trim() : "";
+  if (isAsciiNodePath(trimmedExec)) candidates.push(trimmedExec);
+  try {
+    for (const raw of findNodeInPath(env) || []) {
+      const candidate = typeof raw === "string" ? raw.trim() : "";
+      if (isAsciiNodePath(candidate)) candidates.push(candidate);
+    }
+  } catch {
+  }
+  const seen = /* @__PURE__ */ new Set();
+  for (const candidate of candidates) {
+    const key = candidate.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    try {
+      const res = probeNode(candidate);
+      if (probeSucceeded(res) && isSupportedNodeVersion(probeVersion(res))) {
+        return { patched: true, command: candidate, reason: "ascii-node", trigger };
+      }
+    } catch {
+    }
+  }
+  return {
+    patched: false,
+    command: "node",
+    reason: "node-not-found",
+    trigger,
+    warning: "\u68C0\u6D4B\u5230 Windows \u7528\u6237\u76EE\u5F55\u5305\u542B\u975E ASCII \u5B57\u7B26\u6216 Antigravity \u81EA\u5E26 agy-node.cmd \u65E0\u6CD5\u6B63\u5E38\u6267\u884C\uFF0C\u4F46\u672A\u627E\u5230\u53EF\u7528\u7684\u7EAF ASCII \u8DEF\u5F84 Node.js\uFF08>= 22.13\uFF09\u3002\u8BF7\u5C06 Node.js 22.13+ \u5B89\u88C5\u5230\u7EAF ASCII \u8DEF\u5F84\uFF08\u4F8B\u5982 C:\\Program Files\\nodejs\\\uFF09\u540E\u91CD\u65B0\u5B89\u88C5\u3002"
+  };
+}
+function readJson(path) {
+  return JSON.parse(readFileSync4(path, "utf8"));
+}
+function assertOwnedInstallDir(pluginDir2) {
+  if (!existsSync5(pluginDir2)) return;
+  const manifestPath = join5(pluginDir2, "plugin.json");
+  if (existsSync5(manifestPath)) {
+    const manifest = readJson(manifestPath);
+    if (manifest?.name !== PLUGIN_NAME) {
+      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u63D2\u4EF6\uFF08${manifest?.name || "unknown"}\uFF09\uFF1A${pluginDir2}`);
+    }
+    return;
+  }
+  const installMetaPath = join5(pluginDir2, INSTALL_MANIFEST_FILE);
+  if (existsSync5(installMetaPath)) {
+    const meta3 = readJson(installMetaPath);
+    if (meta3?.name !== PLUGIN_NAME) {
+      throw new Error(`\u76EE\u6807\u76EE\u5F55\u5DF2\u5305\u542B\u5176\u4ED6\u9879\u76EE\uFF1A${pluginDir2}`);
+    }
+  }
+}
+function installPlugin({
+  source,
+  home = homedir2(),
+  targetDir,
+  platform = process.platform,
+  env = process.env,
+  execPath = process.execPath,
+  probeNode,
+  findNodeInPath
+} = {}) {
+  const sourceDir = resolve2(source);
+  const srcManifestPath = join5(sourceDir, "plugin.json");
+  if (!existsSync5(srcManifestPath)) {
+    throw new Error(`\u6E90\u76EE\u5F55\u7F3A\u5C11 plugin.json\uFF1A${sourceDir}`);
+  }
+  const srcManifest = readJson(srcManifestPath);
+  if (srcManifest?.name !== PLUGIN_NAME) {
+    throw new Error(`\u6E90\u76EE\u5F55\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D\uFF1A${srcManifest?.name || "unknown"}`);
+  }
+  const version2 = String(srcManifest.version || "1.0.0");
+  for (const rel of RUNTIME_FILES) {
+    if (!existsSync5(join5(sourceDir, rel))) {
+      throw new Error(`\u7F3A\u5C11\u8FD0\u884C\u6587\u4EF6\uFF1A${rel}\uFF08\u8BF7\u5148\u8FD0\u884C npm run build \u6216\u4F7F\u7528\u5B8C\u6574 Release \u5305\uFF09`);
+    }
+  }
+  const { home: resolvedHome, pluginDir: pluginDir2, dataDir: dataDir2 } = resolveInstallPaths({ home, targetDir });
+  assertOwnedInstallDir(pluginDir2);
+  const nodeRes = resolveWindowsNodeCommand({
+    platform,
+    env,
+    home: resolvedHome,
+    execPath,
+    ...probeNode ? { probeNode } : {},
+    ...findNodeInPath ? { findNodeInPath } : {}
+  });
+  const plannedWrites = RUNTIME_FILES.map((rel) => {
+    const src = join5(sourceDir, rel);
+    const dst = join5(pluginDir2, rel);
+    let nextBytes = readFileSync4(src);
+    if (rel === "mcp_config.json" && nodeRes.patched) {
+      const mcpConfig = JSON.parse(nextBytes.toString("utf8"));
+      if (mcpConfig?.mcpServers?.["usage-stats"]) {
+        mcpConfig.mcpServers["usage-stats"].command = nodeRes.command;
+        nextBytes = Buffer.from(JSON.stringify(mcpConfig, null, 2) + "\n", "utf8");
+      }
+    }
+    return { rel, dst, nextBytes };
+  });
+  const files = plannedWrites.map(({ rel, nextBytes }) => ({
+    path: rel,
+    sha256: sha256(nextBytes)
+  }));
+  const installManifest = {
+    name: PLUGIN_NAME,
+    version: version2,
+    installedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    nodeCommand: nodeRes.command,
+    files
+  };
+  mkdirSync2(pluginDir2, { recursive: true });
+  const backups = [];
+  const manifestDst = join5(pluginDir2, INSTALL_MANIFEST_FILE);
+  try {
+    for (const item of plannedWrites) {
+      const existed = existsSync5(item.dst);
+      const prevBytes = existed ? readFileSync4(item.dst) : null;
+      backups.push({ dst: item.dst, existed, prevBytes });
+      atomicWriteFile(item.dst, item.nextBytes);
+    }
+    const manifestExisted = existsSync5(manifestDst);
+    const manifestPrevBytes = manifestExisted ? readFileSync4(manifestDst) : null;
+    backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });
+    atomicWriteJson(manifestDst, installManifest);
+    for (const file2 of files) {
+      const actual = sha256(readFileSync4(join5(pluginDir2, file2.path)));
+      if (actual !== file2.sha256) {
+        throw new Error(`\u5B89\u88C5\u540E\u6821\u9A8C\u5931\u8D25\uFF1A${file2.path}`);
+      }
+    }
+  } catch (err) {
+    for (let i = backups.length - 1; i >= 0; i--) {
+      const backup = backups[i];
+      try {
+        if (backup.existed && backup.prevBytes != null) {
+          atomicWriteFile(backup.dst, backup.prevBytes);
+        } else {
+          rmSync(backup.dst, { force: true });
+        }
+      } catch {
+      }
+    }
+    throw err;
+  }
+  return {
+    name: PLUGIN_NAME,
+    version: version2,
+    destination: pluginDir2,
+    dataDir: dataDir2,
+    nodeCommand: nodeRes.command,
+    nodeReason: nodeRes.reason,
+    ...nodeRes.warning ? { nodeWarning: nodeRes.warning } : {}
+  };
+}
+
+// lib/updater.mjs
+var DEFAULT_REPO = "melo7up/agy-usage-reply";
+var DEFAULT_RELEASE_API_URL = `https://api.github.com/repos/${DEFAULT_REPO}/releases/latest`;
+var UPDATE_CACHE_FILE = "update-check.json";
+var DEFAULT_CHECK_TTL_MS = 6 * 60 * 60 * 1e3;
+var ALLOWED_GITHUB_HOSTS = /* @__PURE__ */ new Set([
+  "github.com",
+  "api.github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+  "raw.githubusercontent.com",
+  "codeload.github.com"
+]);
+var CHECK_TIMEOUT_MS = 8e3;
+var DOWNLOAD_TIMEOUT_MS = 3e4;
+var MAX_RELEASE_NOTES_CHARS = 4e3;
+var MAX_ZIP_ENTRIES = 200;
+var MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+var MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+var MAX_SHA_FILE_BYTES = 64 * 1024;
+var CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j2 = 0; j2 < 8; j2++) {
+      c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let crc = 4294967295;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 255] ^ crc >>> 8;
+  }
+  return (crc ^ 4294967295) >>> 0;
+}
+function sha256Hex(bytes) {
+  return createHash2("sha256").update(bytes).digest("hex");
+}
+function truncateText(value, maxChars = MAX_RELEASE_NOTES_CHARS) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars - 1)}\u2026`;
+}
+function parseSemver(raw) {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim().replace(/^[vV]/, "").split("+")[0];
+  const match = cleaned.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+  if (!match) return null;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  if (![major, minor, patch].every(Number.isSafeInteger)) return null;
+  const prerelease = match[4] ? match[4].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) : [];
+  return { major, minor, patch, prerelease, normalized: `${major}.${minor}.${patch}${match[4] ? `-${match[4]}` : ""}` };
+}
+function compareSemver(a, b) {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa || !pb) return 0;
+  if (pa.major !== pb.major) return pa.major > pb.major ? 1 : -1;
+  if (pa.minor !== pb.minor) return pa.minor > pb.minor ? 1 : -1;
+  if (pa.patch !== pb.patch) return pa.patch > pb.patch ? 1 : -1;
+  const aPre = pa.prerelease;
+  const bPre = pb.prerelease;
+  if (aPre.length === 0 && bPre.length === 0) return 0;
+  if (aPre.length === 0) return 1;
+  if (bPre.length === 0) return -1;
+  const len = Math.max(aPre.length, bPre.length);
+  for (let i = 0; i < len; i++) {
+    if (i >= aPre.length) return -1;
+    if (i >= bPre.length) return 1;
+    const ai = aPre[i];
+    const bi = bPre[i];
+    if (ai === bi) continue;
+    const aNum = typeof ai === "number";
+    const bNum = typeof bi === "number";
+    if (aNum && bNum) return ai > bi ? 1 : -1;
+    if (aNum) return -1;
+    if (bNum) return 1;
+    return String(ai) > String(bi) ? 1 : -1;
+  }
+  return 0;
+}
+function isNewerVersion(remote, current) {
+  const pr = parseSemver(remote);
+  const pc = parseSemver(current);
+  if (!pr || !pc) return false;
+  return compareSemver(pr.normalized, pc.normalized) > 0;
+}
+function parseSha256Text(text) {
+  if (typeof text !== "string") return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const prefixed = trimmed.match(/^sha256:([0-9a-fA-F]{64})$/);
+  if (prefixed) return prefixed[1].toLowerCase();
+  const line = trimmed.split(/\r?\n/)[0].trim();
+  const match = line.match(/^([0-9a-fA-F]{64})(?:\s+\*?.+)?$/);
+  return match ? match[1].toLowerCase() : null;
+}
+function getAllowedOrigin(releaseApiUrl2) {
+  if (!releaseApiUrl2 || releaseApiUrl2 === DEFAULT_RELEASE_API_URL) return null;
+  try {
+    return new URL(releaseApiUrl2).origin;
+  } catch {
+    return null;
+  }
+}
+function isAllowedDownloadUrl(rawUrl, { releaseApiUrl: releaseApiUrl2 = DEFAULT_RELEASE_API_URL } = {}) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  const customOrigin = getAllowedOrigin(releaseApiUrl2);
+  if (customOrigin && parsed.origin === customOrigin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
+    return true;
+  }
+  return parsed.protocol === "https:" && ALLOWED_GITHUB_HOSTS.has(parsed.hostname.toLowerCase());
+}
+function normalizeZipEntryName(rawName) {
+  if (typeof rawName !== "string" || !rawName || rawName.includes("\0")) {
+    throw new Error("\u538B\u7F29\u5305\u5305\u542B\u975E\u6CD5\u6587\u4EF6\u8DEF\u5F84");
+  }
+  const unixPath = rawName.replaceAll("\\", "/");
+  if (unixPath.startsWith("/") || /^[A-Za-z]:/.test(unixPath)) {
+    throw new Error(`\u538B\u7F29\u5305\u5305\u542B\u7EDD\u5BF9\u8DEF\u5F84\uFF1A${rawName}`);
+  }
+  const isDir = unixPath.endsWith("/");
+  const normalized = posix.normalize(unixPath);
+  if (normalized === ".." || normalized.startsWith("../") || normalized.includes("/../")) {
+    throw new Error(`\u538B\u7F29\u5305\u5305\u542B\u8D8A\u754C\u8DEF\u5F84\uFF1A${rawName}`);
+  }
+  return { relPath: isDir ? normalized.replace(/\/+$/, "") : normalized, isDir };
+}
+function ensureInsideDir(baseDir, relPath) {
+  const resolvedBase = resolve3(baseDir);
+  const resolvedTarget = resolve3(resolvedBase, relPath);
+  const rel = relative(resolvedBase, resolvedTarget);
+  if (rel.startsWith("..") || isAbsolute(rel)) {
+    throw new Error(`\u538B\u7F29\u5305\u8DEF\u5F84\u8D8A\u754C\uFF1A${relPath}`);
+  }
+  if (resolvedTarget !== resolvedBase && !resolvedTarget.startsWith(resolvedBase + sep2)) {
+    throw new Error(`\u538B\u7F29\u5305\u8DEF\u5F84\u8D8A\u754C\uFF1A${relPath}`);
+  }
+  return resolvedTarget;
+}
+function findEocdOffset(buf) {
+  const minOffset = Math.max(0, buf.length - 65557);
+  for (let i = buf.length - 22; i >= minOffset; i--) {
+    if (buf.readUInt32LE(i) === 101010256) {
+      return i;
+    }
+  }
+  return -1;
+}
+function extractZipBuffer(zipBuffer, destDir) {
+  const buf = Buffer.isBuffer(zipBuffer) ? zipBuffer : Buffer.from(zipBuffer);
+  if (buf.length < 22) {
+    throw new Error("\u66F4\u65B0\u5305\u4E0D\u662F\u6709\u6548\u7684 ZIP \u6587\u4EF6");
+  }
+  const eocdOffset = findEocdOffset(buf);
+  if (eocdOffset < 0) {
+    throw new Error("\u66F4\u65B0\u5305\u7F3A\u5C11 ZIP \u7ED3\u675F\u76EE\u5F55\u8BB0\u5F55");
+  }
+  const entryCount = buf.readUInt16LE(eocdOffset + 10);
+  const cdSize = buf.readUInt32LE(eocdOffset + 12);
+  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+  if (entryCount === 0 || entryCount > MAX_ZIP_ENTRIES) {
+    throw new Error(`\u66F4\u65B0\u5305\u6761\u76EE\u6570\u91CF\u5F02\u5E38\uFF08${entryCount}\uFF09`);
+  }
+  if (cdOffset + cdSize > buf.length) {
+    throw new Error("\u66F4\u65B0\u5305\u4E2D\u592E\u76EE\u5F55\u5DF2\u635F\u574F");
+  }
+  const resolvedDest = resolve3(destDir);
+  mkdirSync3(resolvedDest, { recursive: true });
+  let cursor = cdOffset;
+  let totalBytes = 0;
+  const topDirs = /* @__PURE__ */ new Set();
+  let hasRootPluginJson = false;
+  for (let i = 0; i < entryCount; i++) {
+    if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== 33639248) {
+      throw new Error("\u66F4\u65B0\u5305\u4E2D\u592E\u76EE\u5F55\u6761\u76EE\u5DF2\u635F\u574F");
+    }
+    const method = buf.readUInt16LE(cursor + 10);
+    const expectedCrc = buf.readUInt32LE(cursor + 16);
+    const compSize = buf.readUInt32LE(cursor + 20);
+    const uncompSize = buf.readUInt32LE(cursor + 24);
+    const nameLen = buf.readUInt16LE(cursor + 28);
+    const extraLen = buf.readUInt16LE(cursor + 30);
+    const commentLen = buf.readUInt16LE(cursor + 32);
+    const localHeaderOffset = buf.readUInt32LE(cursor + 42);
+    const nameEnd = cursor + 46 + nameLen;
+    if (nameEnd > buf.length) {
+      throw new Error("\u66F4\u65B0\u5305\u6587\u4EF6\u540D\u5B57\u6BB5\u8D8A\u754C");
+    }
+    const rawName = buf.subarray(cursor + 46, nameEnd).toString("utf8");
+    cursor = nameEnd + extraLen + commentLen;
+    const { relPath, isDir } = normalizeZipEntryName(rawName);
+    if (!relPath || relPath === ".") continue;
+    const segments = relPath.split("/").filter(Boolean);
+    if (segments.length === 1 && relPath === "plugin.json" && !isDir) {
+      hasRootPluginJson = true;
+    } else if (segments.length > 0) {
+      topDirs.add(segments[0]);
+    }
+    const outPath = ensureInsideDir(resolvedDest, relPath);
+    if (isDir) {
+      mkdirSync3(outPath, { recursive: true });
+      continue;
+    }
+    if (localHeaderOffset + 30 > buf.length || buf.readUInt32LE(localHeaderOffset) !== 67324752) {
+      throw new Error(`\u66F4\u65B0\u5305\u672C\u5730\u6587\u4EF6\u5934\u635F\u574F\uFF1A${rawName}`);
+    }
+    const localNameLen = buf.readUInt16LE(localHeaderOffset + 26);
+    const localExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > buf.length) {
+      throw new Error(`\u66F4\u65B0\u5305\u6570\u636E\u6BB5\u8D8A\u754C\uFF1A${rawName}`);
+    }
+    if (totalBytes + uncompSize > MAX_ZIP_TOTAL_BYTES) {
+      throw new Error("\u66F4\u65B0\u5305\u89E3\u538B\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+    }
+    const compBytes = buf.subarray(dataStart, dataEnd);
+    let fileBytes;
+    if (method === 0) {
+      fileBytes = compBytes;
+    } else if (method === 8) {
+      fileBytes = inflateRawSync(compBytes, { maxOutputLength: MAX_ZIP_TOTAL_BYTES - totalBytes + 1 });
+    } else {
+      throw new Error(`\u4E0D\u652F\u6301\u7684 ZIP \u538B\u7F29\u65B9\u5F0F\uFF08${method}\uFF09\uFF1A${rawName}`);
+    }
+    if (fileBytes.length !== uncompSize) {
+      throw new Error(`\u66F4\u65B0\u5305\u6587\u4EF6\u5927\u5C0F\u6821\u9A8C\u5931\u8D25\uFF1A${rawName}`);
+    }
+    const actualCrc = crc32(fileBytes);
+    if (actualCrc !== expectedCrc) {
+      throw new Error(`\u66F4\u65B0\u5305 CRC32 \u6821\u9A8C\u5931\u8D25\uFF1A${rawName}`);
+    }
+    totalBytes += fileBytes.length;
+    mkdirSync3(dirname2(outPath), { recursive: true });
+    writeFileSync2(outPath, fileBytes);
+  }
+  if (hasRootPluginJson) {
+    return resolvedDest;
+  }
+  if (topDirs.size === 1) {
+    const candidate = join6(resolvedDest, [...topDirs][0]);
+    if (existsSync6(join6(candidate, "plugin.json"))) {
+      return candidate;
+    }
+  }
+  throw new Error("\u66F4\u65B0\u5305\u4E2D\u672A\u627E\u5230\u6709\u6548\u7684 plugin.json");
+}
+function inspectInstallTarget(pluginDir2) {
+  if (!pluginDir2) {
+    return { canSelfUpdate: false, reason: "unmanaged-dir" };
+  }
+  const resolved = resolve3(pluginDir2);
+  if (existsSync6(join6(resolved, ".git"))) {
+    return { canSelfUpdate: false, reason: "dev-repo" };
+  }
+  try {
+    const manifestPath = join6(resolved, "plugin.json");
+    const installMetaPath = join6(resolved, INSTALL_MANIFEST_FILE);
+    if (!existsSync6(manifestPath) || !existsSync6(installMetaPath)) {
+      return { canSelfUpdate: false, reason: "unmanaged-dir" };
+    }
+    const manifest = JSON.parse(readFileSync5(manifestPath, "utf8"));
+    const installMeta = JSON.parse(readFileSync5(installMetaPath, "utf8"));
+    if (manifest?.name !== PLUGIN_NAME || installMeta?.name !== PLUGIN_NAME) {
+      return { canSelfUpdate: false, reason: "unmanaged-dir" };
+    }
+    return { canSelfUpdate: true, reason: null };
+  } catch {
+    return { canSelfUpdate: false, reason: "unmanaged-dir" };
+  }
+}
+function selectReleaseAssets(assets) {
+  if (!Array.isArray(assets) || assets.length === 0) {
+    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };
+  }
+  const zipAssets = assets.filter((a) => typeof a?.name === "string" && /\.zip$/i.test(a.name) && typeof a?.browser_download_url === "string");
+  const preferredZip = zipAssets.find((a) => /^agy-usage-stats-v.*\.zip$/i.test(a.name)) || (zipAssets.length === 1 ? zipAssets[0] : null);
+  if (!preferredZip) {
+    return { assetName: null, assetUrl: null, assetSize: null, sha256AssetUrl: null, assetDigest: null };
+  }
+  const shaName = `${preferredZip.name}.sha256`;
+  const shaAsset = assets.find((a) => typeof a?.name === "string" && a.name === shaName && typeof a?.browser_download_url === "string");
+  const assetDigest = parseSha256Text(preferredZip.digest);
+  const size = Number(preferredZip.size);
+  return {
+    assetName: preferredZip.name,
+    assetUrl: preferredZip.browser_download_url,
+    assetSize: Number.isFinite(size) && size >= 0 ? size : null,
+    sha256AssetUrl: shaAsset?.browser_download_url || null,
+    assetDigest
+  };
+}
+async function readResponseBufferWithLimit(res, maxBytes) {
+  const contentLength = Number(res.headers?.get?.("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+  }
+  if (typeof res.arrayBuffer === "function") {
+    const ab = await res.arrayBuffer();
+    const buf2 = Buffer.from(ab);
+    if (buf2.length > maxBytes) {
+      throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+    }
+    return buf2;
+  }
+  const text = await res.text();
+  const buf = Buffer.from(text, "utf8");
+  if (buf.length > maxBytes) {
+    throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
+  }
+  return buf;
+}
+function createUpdateStore({
+  dataDir: dataDir2,
+  pluginDir: pluginDir2,
+  currentVersion = "1.0.0",
+  offline: offline2 = false,
+  releaseApiUrl: releaseApiUrl2 = DEFAULT_RELEASE_API_URL,
+  fetcher = globalThis.fetch,
+  ttlMs = DEFAULT_CHECK_TTL_MS,
+  platform = process.platform,
+  env = process.env,
+  home,
+  execPath
+} = {}) {
+  const cachePath = join6(dataDir2, UPDATE_CACHE_FILE);
+  let inFlightCheck = null;
+  let inFlightApply = null;
+  let isChecking = false;
+  let isUpdating = false;
+  let appliedVersion = null;
+  let lastError = null;
+  let lastStatus = offline2 ? "offline" : "idle";
+  const readCache = () => {
+    try {
+      if (!existsSync6(cachePath)) return {};
+      const parsed = JSON.parse(readFileSync5(cachePath, "utf8"));
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeCache = (record2) => {
+    try {
+      atomicWriteJson(cachePath, record2);
+    } catch {
+    }
+  };
+  const hasValidAsset = (cache3) => {
+    if (!cache3?.assetUrl || !isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl: releaseApiUrl2 })) return false;
+    const hasShaAsset = Boolean(cache3.sha256AssetUrl && isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl: releaseApiUrl2 }));
+    const hasDigest = Boolean(parseSha256Text(cache3.assetDigest));
+    return hasShaAsset || hasDigest;
+  };
+  const getState = () => {
+    const cache3 = readCache();
+    const latestVersion = parseSemver(cache3.latestVersion)?.normalized || null;
+    const normCurrent = parseSemver(currentVersion)?.normalized || String(currentVersion || "1.0.0");
+    const hasUpdate = Boolean(latestVersion && isNewerVersion(latestVersion, normCurrent) && latestVersion !== appliedVersion);
+    const dismissedVersion = typeof cache3.dismissedVersion === "string" && cache3.dismissedVersion ? cache3.dismissedVersion : null;
+    const isDismissed = Boolean(hasUpdate && dismissedVersion && latestVersion === dismissedVersion);
+    const targetInfo = inspectInstallTarget(pluginDir2);
+    const hasAsset = hasValidAsset(cache3);
+    let cannotUpdateReason = null;
+    if (offline2) cannotUpdateReason = "offline";
+    else if (!targetInfo.canSelfUpdate) cannotUpdateReason = targetInfo.reason;
+    else if (hasUpdate && !hasAsset) cannotUpdateReason = "missing-asset";
+    let status = lastStatus;
+    if (appliedVersion) status = "applied";
+    else if (isUpdating) status = "updating";
+    else if (isChecking) status = "checking";
+    else if (offline2) status = "offline";
+    else if (lastError) status = "error";
+    else if (hasUpdate) status = "available";
+    else if (cache3.checkedAt) status = "up-to-date";
+    return {
+      currentVersion: normCurrent,
+      latestVersion,
+      hasUpdate,
+      dismissedVersion,
+      isDismissed,
+      releaseName: typeof cache3.releaseName === "string" && cache3.releaseName ? cache3.releaseName : null,
+      releaseNotes: truncateText(cache3.releaseNotes),
+      releaseUrl: typeof cache3.releaseUrl === "string" && cache3.releaseUrl ? cache3.releaseUrl : null,
+      publishedAt: typeof cache3.publishedAt === "string" && cache3.publishedAt ? cache3.publishedAt : null,
+      assetName: typeof cache3.assetName === "string" && cache3.assetName ? cache3.assetName : null,
+      assetSize: Number.isFinite(Number(cache3.assetSize)) ? Number(cache3.assetSize) : null,
+      hasAsset,
+      canSelfUpdate: targetInfo.canSelfUpdate,
+      cannotUpdateReason,
+      checkedAt: typeof cache3.checkedAt === "string" && cache3.checkedAt ? cache3.checkedAt : null,
+      status,
+      appliedVersion,
+      requiresRestart: Boolean(appliedVersion),
+      error: lastError
+    };
+  };
+  const isStale = () => {
+    const cache3 = readCache();
+    const checkedMs = Date.parse(cache3.checkedAt || "");
+    return !Number.isFinite(checkedMs) || Date.now() - checkedMs >= ttlMs;
+  };
+  const dismissVersion = (version2) => {
+    const cache3 = readCache();
+    const normalized = typeof version2 === "string" && version2.trim() ? parseSemver(version2)?.normalized || version2.trim() : null;
+    writeCache({ ...cache3, dismissedVersion: normalized });
+    return getState();
+  };
+  const check2 = async ({ force = false } = {}) => {
+    if (offline2) {
+      lastStatus = "offline";
+      lastError = null;
+      return getState();
+    }
+    if (!force && !isStale()) {
+      return getState();
+    }
+    if (inFlightCheck) return inFlightCheck;
+    const run = (async () => {
+      isChecking = true;
+      lastError = null;
+      const prev = readCache();
+      try {
+        const headers = {
+          Accept: "application/vnd.github+json",
+          "User-Agent": `${PLUGIN_NAME}/${currentVersion}`,
+          "X-GitHub-Api-Version": "2022-11-28"
+        };
+        if (prev.etag && prev.latestVersion) {
+          headers["If-None-Match"] = prev.etag;
+        }
+        const res = await fetcher(releaseApiUrl2, {
+          headers,
+          signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
+        });
+        const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+        if (res.status === 304) {
+          writeCache({ ...prev, checkedAt });
+          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";
+          isChecking = false;
+          return getState();
+        }
+        if (res.status === 404) {
+          writeCache({
+            ...prev,
+            latestVersion: parseSemver(currentVersion)?.normalized || String(currentVersion),
+            releaseName: null,
+            releaseNotes: "",
+            releaseUrl: null,
+            publishedAt: null,
+            assetName: null,
+            assetUrl: null,
+            assetSize: null,
+            sha256AssetUrl: null,
+            assetDigest: null,
+            etag: null,
+            checkedAt
+          });
+          lastStatus = "up-to-date";
+          isChecking = false;
+          return getState();
+        }
+        if (res.status === 403 || res.status === 429) {
+          lastError = "GitHub API \u8BF7\u6C42\u9891\u7387\u53D7\u9650\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5";
+          lastStatus = "error";
+          throw new Error(lastError);
+        }
+        if (!res.ok) {
+          lastError = `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF08HTTP ${res.status}\uFF09`;
+          lastStatus = "error";
+          throw new Error(lastError);
+        }
+        const data = typeof res.text === "function" ? JSON.parse(await res.text()) : await res.json();
+        if (data?.draft || data?.prerelease) {
+          writeCache({
+            ...prev,
+            checkedAt,
+            etag: res.headers?.get?.("etag") || prev.etag || null
+          });
+          lastStatus = isNewerVersion(prev.latestVersion, currentVersion) ? "available" : "up-to-date";
+          isChecking = false;
+          return getState();
+        }
+        const parsedTag = parseSemver(data?.tag_name || "");
+        if (!parsedTag) {
+          lastError = "\u8FDC\u7AEF Release \u7248\u672C\u53F7\u683C\u5F0F\u65E0\u6548";
+          lastStatus = "error";
+          throw new Error(lastError);
+        }
+        const assets = selectReleaseAssets(data?.assets);
+        const etag = res.headers?.get?.("etag") || null;
+        writeCache({
+          ...prev,
+          latestVersion: parsedTag.normalized,
+          releaseName: typeof data?.name === "string" && data.name.trim() ? data.name.trim() : `v${parsedTag.normalized}`,
+          releaseNotes: truncateText(data?.body || ""),
+          releaseUrl: typeof data?.html_url === "string" ? data.html_url : null,
+          publishedAt: typeof data?.published_at === "string" ? data.published_at : null,
+          assetName: assets.assetName,
+          assetUrl: assets.assetUrl,
+          assetSize: assets.assetSize,
+          sha256AssetUrl: assets.sha256AssetUrl,
+          assetDigest: assets.assetDigest,
+          etag,
+          checkedAt
+        });
+        lastStatus = isNewerVersion(parsedTag.normalized, currentVersion) ? "available" : "up-to-date";
+        isChecking = false;
+        return getState();
+      } catch (err) {
+        if (!lastError) {
+          lastError = err?.message || "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5";
+        }
+        lastStatus = "error";
+        throw err;
+      } finally {
+        isChecking = false;
+        if (inFlightCheck === run) inFlightCheck = null;
+      }
+    })();
+    inFlightCheck = run;
+    return run;
+  };
+  const checkSafe = (opts) => check2(opts).catch(() => getState());
+  const applyUpdate = async ({ expectedVersion, onBeforeWrite } = {}) => {
+    if (inFlightApply) return inFlightApply;
+    const normExpected = expectedVersion ? parseSemver(expectedVersion)?.normalized || expectedVersion : null;
+    if (appliedVersion && (!normExpected || normExpected === appliedVersion)) {
+      return getState();
+    }
+    const run = (async () => {
+      isUpdating = true;
+      lastError = null;
+      let tempRoot = null;
+      try {
+        if (offline2) {
+          throw new Error("\u5F53\u524D\u5904\u4E8E\u79BB\u7EBF\u6A21\u5F0F\uFF0C\u65E0\u6CD5\u4E0B\u8F7D\u66F4\u65B0");
+        }
+        const targetInfo = inspectInstallTarget(pluginDir2);
+        if (!targetInfo.canSelfUpdate) {
+          throw new Error(targetInfo.reason === "dev-repo" ? "\u5F53\u524D\u8FD0\u884C\u4E8E\u6E90\u7801\u5F00\u53D1\u76EE\u5F55\uFF0C\u8BF7\u4F7F\u7528 git pull \u66F4\u65B0" : "\u5F53\u524D\u63D2\u4EF6\u76EE\u5F55\u7F3A\u5C11\u5B89\u88C5\u6E05\u5355\uFF0C\u8BF7\u624B\u52A8\u4E0B\u8F7D Release \u5305\u66F4\u65B0");
+        }
+        const cache3 = readCache();
+        const state = getState();
+        if (!state.hasUpdate || !state.latestVersion) {
+          throw new Error("\u5F53\u524D\u6CA1\u6709\u53EF\u5B89\u88C5\u7684\u65B0\u7248\u672C");
+        }
+        if (normExpected && state.latestVersion !== normExpected) {
+          throw new Error(`\u76EE\u6807\u7248\u672C\u5DF2\u53D8\u5316\uFF08\u671F\u671B v${normExpected}\uFF0C\u5F53\u524D\u6700\u65B0 v${state.latestVersion}\uFF09`);
+        }
+        if (!state.hasAsset || !cache3.assetUrl) {
+          throw new Error("\u8BE5 Release \u7F3A\u5C11\u5B89\u88C5\u5305\u6216 SHA-256 \u6821\u9A8C\u4FE1\u606F");
+        }
+        if (!isAllowedDownloadUrl(cache3.assetUrl, { releaseApiUrl: releaseApiUrl2 })) {
+          throw new Error("\u66F4\u65B0\u5305\u4E0B\u8F7D\u5730\u5740\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
+        }
+        const zipRes = await fetcher(cache3.assetUrl, {
+          headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` },
+          signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
+        });
+        if (!zipRes.ok) {
+          throw new Error(`\u4E0B\u8F7D\u66F4\u65B0\u5305\u5931\u8D25\uFF08HTTP ${zipRes.status}\uFF09`);
+        }
+        if (zipRes.url && !isAllowedDownloadUrl(zipRes.url, { releaseApiUrl: releaseApiUrl2 })) {
+          throw new Error("\u66F4\u65B0\u5305\u91CD\u5B9A\u5411\u76EE\u6807\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
+        }
+        const zipBuffer = await readResponseBufferWithLimit(zipRes, MAX_DOWNLOAD_BYTES);
+        let shaFromAsset = null;
+        if (cache3.sha256AssetUrl) {
+          if (!isAllowedDownloadUrl(cache3.sha256AssetUrl, { releaseApiUrl: releaseApiUrl2 })) {
+            throw new Error("\u6821\u9A8C\u6587\u4EF6\u4E0B\u8F7D\u5730\u5740\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
+          }
+          const shaRes = await fetcher(cache3.sha256AssetUrl, {
+            headers: { "User-Agent": `${PLUGIN_NAME}/${currentVersion}` },
+            signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
+          });
+          if (!shaRes.ok) {
+            throw new Error(`\u4E0B\u8F7D\u6821\u9A8C\u6587\u4EF6\u5931\u8D25\uFF08HTTP ${shaRes.status}\uFF09`);
+          }
+          if (shaRes.url && !isAllowedDownloadUrl(shaRes.url, { releaseApiUrl: releaseApiUrl2 })) {
+            throw new Error("\u6821\u9A8C\u6587\u4EF6\u91CD\u5B9A\u5411\u76EE\u6807\u4E0D\u5728\u53D7\u4FE1\u4EFB\u7684\u57DF\u540D\u767D\u540D\u5355\u5185");
+          }
+          const shaBuf = await readResponseBufferWithLimit(shaRes, MAX_SHA_FILE_BYTES);
+          shaFromAsset = parseSha256Text(shaBuf.toString("utf8"));
+          if (!shaFromAsset) {
+            throw new Error("\u6821\u9A8C\u6587\u4EF6\u5185\u5BB9\u683C\u5F0F\u65E0\u6548");
+          }
+        }
+        const shaFromDigest = parseSha256Text(cache3.assetDigest);
+        if (shaFromAsset && shaFromDigest && shaFromAsset !== shaFromDigest) {
+          throw new Error("Release \u6821\u9A8C\u6587\u4EF6\u4E0E GitHub \u6458\u8981\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
+        }
+        const expectedSha = shaFromAsset || shaFromDigest;
+        if (!expectedSha) {
+          throw new Error("\u7F3A\u5C11\u6709\u6548\u7684 SHA-256 \u6821\u9A8C\u6458\u8981\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
+        }
+        const actualSha = sha256Hex(zipBuffer);
+        if (actualSha !== expectedSha) {
+          throw new Error("\u66F4\u65B0\u5305 SHA-256 \u6821\u9A8C\u4E0D\u5339\u914D\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
+        }
+        tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-update-"));
+        const extractedRoot = extractZipBuffer(zipBuffer, tempRoot);
+        const extractedManifest = JSON.parse(readFileSync5(join6(extractedRoot, "plugin.json"), "utf8"));
+        if (extractedManifest?.name !== PLUGIN_NAME) {
+          throw new Error("\u66F4\u65B0\u5305\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D");
+        }
+        const extractedVersion = parseSemver(extractedManifest?.version || "")?.normalized;
+        if (!extractedVersion || extractedVersion !== state.latestVersion) {
+          throw new Error(`\u66F4\u65B0\u5305\u7248\u672C\u4E0D\u5339\u914D\uFF08\u671F\u671B v${state.latestVersion}\uFF0C\u5B9E\u9645 ${extractedManifest?.version || "unknown"}\uFF09`);
+        }
+        if (typeof onBeforeWrite === "function") {
+          onBeforeWrite();
+        }
+        installPlugin({
+          source: extractedRoot,
+          targetDir: pluginDir2,
+          ...home ? { home } : {},
+          platform,
+          env,
+          ...execPath ? { execPath } : {}
+        });
+        appliedVersion = state.latestVersion;
+        lastStatus = "applied";
+        lastError = null;
+        isUpdating = false;
+        return getState();
+      } catch (err) {
+        lastError = err?.message || "\u66F4\u65B0\u5931\u8D25";
+        lastStatus = "error";
+        throw err;
+      } finally {
+        isUpdating = false;
+        if (tempRoot) {
+          try {
+            rmSync2(tempRoot, { recursive: true, force: true });
+          } catch {
+          }
+        }
+        if (inFlightApply === run) inFlightApply = null;
+      }
+    })();
+    inFlightApply = run;
+    return run;
+  };
+  return {
+    getState,
+    isStale,
+    dismissVersion,
+    check: check2,
+    checkSafe,
+    applyUpdate
+  };
+}
+
 // src/server.mjs
 var APP_URI = "ui://agy-usage-stats/overview.html";
 var SERVER_NAME = "agy-usage-stats";
-var SERVER_VERSION = "1.0.0";
+var FALLBACK_VERSION = true ? "1.0.0" : "1.0.0";
 var HOST_LOCALE_FILE = "host-locale.json";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
@@ -38552,12 +39523,12 @@ function detectSystemLanguage(env = process.env) {
   return normalizeLocale(fallback) || "en";
 }
 function createHostLocaleStore(directory) {
-  const filePath = join5(directory, HOST_LOCALE_FILE);
+  const filePath = join7(directory, HOST_LOCALE_FILE);
   return {
     get() {
       try {
-        if (!existsSync5(filePath)) return null;
-        const parsed = JSON.parse(readFileSync4(filePath, "utf8"));
+        if (!existsSync7(filePath)) return null;
+        const parsed = JSON.parse(readFileSync6(filePath, "utf8"));
         return normalizeLocale(parsed?.lang);
       } catch {
         return null;
@@ -38565,7 +39536,7 @@ function createHostLocaleStore(directory) {
     },
     set(lang) {
       const normalized = normalizeLocale(lang) || "en";
-      if (this.get() === normalized && existsSync5(filePath)) return normalized;
+      if (this.get() === normalized && existsSync7(filePath)) return normalized;
       atomicWriteJson(filePath, { lang: normalized });
       return normalized;
     }
@@ -38594,23 +39565,46 @@ function parseArgs(argv) {
     else if (arg.startsWith("--data-dir=")) opts.dataDir = arg.slice("--data-dir=".length).trim();
     else if (arg.startsWith("--app-data-dir=")) opts.appDataDir = arg.slice("--app-data-dir=".length).trim();
     else if (arg.startsWith("--html-path=")) opts.htmlPath = arg.slice("--html-path=".length).trim();
+    else if (arg.startsWith("--plugin-dir=")) opts.pluginDir = arg.slice("--plugin-dir=".length).trim();
+    else if (arg.startsWith("--release-api-url=")) opts.releaseApiUrl = arg.slice("--release-api-url=".length).trim();
   }
   return opts;
 }
+function readPluginVersion(dir) {
+  try {
+    const manifestPath = join7(dir, "plugin.json");
+    if (!existsSync7(manifestPath)) return FALLBACK_VERSION;
+    const parsed = JSON.parse(readFileSync6(manifestPath, "utf8"));
+    const ver = typeof parsed?.version === "string" ? parsed.version.trim() : "";
+    return ver || FALLBACK_VERSION;
+  } catch {
+    return FALLBACK_VERSION;
+  }
+}
 var cli = parseArgs(process.argv.slice(2));
 var offline = cli.offline || process.env.USAGE_STATS_OFFLINE === "1";
-var dataDir = resolve2(
-  cleanPathArg(cli.dataDir) || cleanPathArg(process.env.PLUGIN_DATA) || join5(homedir2(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats")
+var dataDir = resolve4(
+  cleanPathArg(cli.dataDir) || cleanPathArg(process.env.PLUGIN_DATA) || join7(homedir3(), ".gemini", "antigravity", "plugin_data", "agy-usage-stats")
 );
-var appDataDir = resolve2(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir());
-var scriptDir = dirname2(fileURLToPath(import.meta.url));
-var htmlPath = resolve2(
-  cleanPathArg(cli.htmlPath) || cleanPathArg(process.env.USAGE_STATS_APP_HTML) || join5(scriptDir, "usage-app.html")
+var appDataDir = resolve4(cleanPathArg(cli.appDataDir) || getDefaultAppDataDir());
+var scriptDir = dirname3(fileURLToPath(import.meta.url));
+var pluginDir = resolve4(cleanPathArg(cli.pluginDir) || join7(scriptDir, ".."));
+var releaseApiUrl = cleanPathArg(cli.releaseApiUrl) || cleanPathArg(process.env.USAGE_STATS_RELEASE_API_URL);
+var runningVersion = readPluginVersion(pluginDir);
+var htmlPath = resolve4(
+  cleanPathArg(cli.htmlPath) || cleanPathArg(process.env.USAGE_STATS_APP_HTML) || join7(scriptDir, "usage-app.html")
 );
 var prefsStore = createPreferencesStore(dataDir);
 var pricingStore = createPricingStore(dataDir);
 var fxStore = createExchangeRateStore(dataDir);
 var localeStore = createHostLocaleStore(dataDir);
+var updateStore = createUpdateStore({
+  dataDir,
+  pluginDir,
+  currentVersion: runningVersion,
+  offline,
+  ...releaseApiUrl ? { releaseApiUrl } : {}
+});
 var currentLang = localeStore.get() || detectSystemLanguage();
 var initialTitle = titleForLanguage(currentLang);
 var delay = (ms) => new Promise((res) => {
@@ -38623,6 +39617,7 @@ if (!offline) {
   bootPricingPromise.finally(() => {
     bootPricingPromise = null;
   });
+  void updateStore.checkSafe({ force: false });
 }
 var rangeSchema = external_exports.enum(RANGE_PRESETS).optional();
 var currencySchema = external_exports.enum(CURRENCIES).optional();
@@ -38653,20 +39648,24 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
     });
   }
   if (!offline) {
-    if (bootPricingPromise) {
-      await Promise.race([bootPricingPromise, delay(2500)]);
-    } else if (input2.force === true) {
+    if (input2.force === true) {
       await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4e3)]);
-    } else if (pricingStore.isStale()) {
+    } else if (!bootPricingPromise && pricingStore.isStale()) {
       void pricingStore.refreshSafe({ force: false });
     }
   }
   const effectiveCurrency = input2.currency || prefsStore.get().currency;
   if (!offline && (effectiveCurrency === "CNY" || input2.refreshFx)) {
-    if (input2.refreshFx || fxStore.isStale()) {
-      await fxStore.refresh({ force: Boolean(input2.refreshFx) }).catch(() => {
+    if (input2.refreshFx === true) {
+      await fxStore.refresh({ force: true }).catch(() => {
+      });
+    } else if (fxStore.isStale()) {
+      void fxStore.refresh({ force: false }).catch(() => {
       });
     }
+  }
+  if (!offline && updateStore.isStale()) {
+    void updateStore.checkSafe({ force: false });
   }
   const payload = buildOverviewPayload({
     appDataDir,
@@ -38676,6 +39675,7 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
     prefsStore,
     query: input2
   });
+  payload.update = updateStore.getState();
   return {
     content: [{ type: "text", text: formatOverviewTextSummary(payload) }],
     structuredContent: payload
@@ -38683,7 +39683,7 @@ async function handleOverviewQuery(args = {}, { isApp = false } = {}) {
 }
 var server = new McpServer({
   name: SERVER_NAME,
-  version: SERVER_VERSION
+  version: runningVersion
 });
 var openTool = j(
   server,
@@ -38741,6 +39741,113 @@ j(
   },
   async (args) => handleOverviewQuery(args, { isApp: true })
 );
+j(
+  server,
+  "check_plugin_update",
+  {
+    title: "\u68C0\u67E5\u63D2\u4EF6\u66F4\u65B0",
+    description: "\u4EC5\u4F9B\u7528\u91CF\u7EDF\u8BA1\u9875\u9762\u5185\u90E8\u8C03\u7528\uFF0C\u7528\u4E8E\u68C0\u67E5 GitHub Releases \u662F\u5426\u6709\u65B0\u7248\u672C\u6216\u5FFD\u7565\u6307\u5B9A\u7248\u672C\u63D0\u793A\u3002",
+    inputSchema: {
+      force: external_exports.boolean().optional().describe("\u662F\u5426\u5FFD\u7565\u7F13\u5B58\u5F3A\u5236\u5411 GitHub \u68C0\u67E5\u66F4\u65B0"),
+      dismissVersion: external_exports.string().nullable().optional().describe("\u5FFD\u7565\u6307\u5B9A\u7248\u672C\u53F7\u7684\u63D0\u793A\uFF08\u4F20 null \u6E05\u9664\u5FFD\u7565\uFF09")
+    },
+    _meta: {
+      ui: { visibility: ["app"] }
+    }
+  },
+  async (args) => {
+    const input2 = args && typeof args === "object" ? args : {};
+    const state = input2.dismissVersion !== void 0 ? updateStore.dismissVersion(input2.dismissVersion) : await updateStore.checkSafe({ force: input2.force === true });
+    const summary = state.requiresRestart ? `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u5237\u65B0 MCP \u6216\u91CD\u542F Antigravity \u751F\u6548` : state.hasUpdate ? `\u53D1\u73B0\u65B0\u7248\u672C v${state.latestVersion}` : state.status === "offline" ? "\u79BB\u7EBF\u6A21\u5F0F\uFF0C\u672A\u68C0\u67E5\u66F4\u65B0" : state.error || `\u5F53\u524D\u5DF2\u662F\u6700\u65B0\u7248\u672C v${state.currentVersion}`;
+    return {
+      content: [{ type: "text", text: summary }],
+      structuredContent: state
+    };
+  }
+);
+j(
+  server,
+  "apply_plugin_update",
+  {
+    title: "\u5E94\u7528\u63D2\u4EF6\u66F4\u65B0",
+    description: "\u4EC5\u4F9B\u7528\u91CF\u7EDF\u8BA1\u9875\u9762\u5185\u90E8\u8C03\u7528\uFF0C\u7528\u4E8E\u4E0B\u8F7D\u3001\u6821\u9A8C SHA-256 \u5E76\u539F\u5B50\u8986\u76D6\u5B89\u88C5\u6700\u65B0\u63D2\u4EF6\u7248\u672C\u3002",
+    inputSchema: {
+      version: external_exports.string().optional().describe("\u671F\u671B\u5B89\u88C5\u7684\u76EE\u6807\u7248\u672C\u53F7")
+    },
+    _meta: {
+      ui: { visibility: ["app"] }
+    }
+  },
+  async (args) => {
+    try {
+      const state = await updateStore.applyUpdate({
+        expectedVersion: args?.version,
+        onBeforeWrite: pinHtmlTemplate
+      });
+      return {
+        content: [{ type: "text", text: `\u5DF2\u66F4\u65B0\u81F3 v${state.appliedVersion}\uFF0C\u8BF7\u5728 MCP Servers \u8BBE\u7F6E\u4E2D\u5237\u65B0 agy-usage-stats_usage-stats \u6216\u91CD\u542F Antigravity \u4EE5\u751F\u6548\u3002` }],
+        structuredContent: state
+      };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: err?.message || "\u66F4\u65B0\u5931\u8D25" }],
+        structuredContent: updateStore.getState()
+      };
+    }
+  }
+);
+var cachedHtmlTemplate = null;
+var htmlTemplatePinned = false;
+function pinHtmlTemplate() {
+  try {
+    readHtmlTemplate();
+  } catch {
+  }
+  htmlTemplatePinned = true;
+}
+function readHtmlTemplate() {
+  if (htmlTemplatePinned && cachedHtmlTemplate) {
+    return cachedHtmlTemplate.text;
+  }
+  let stamp = "";
+  try {
+    const st = statSync3(htmlPath);
+    stamp = `${st.mtimeMs}:${st.size}`;
+  } catch {
+  }
+  if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {
+    return cachedHtmlTemplate.text;
+  }
+  const text = readFileSync6(htmlPath, "utf8");
+  cachedHtmlTemplate = { path: htmlPath, stamp, text };
+  return text;
+}
+function serializeInlineJson(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+}
+function renderAppHtml() {
+  const title = titleForLanguage(currentLang);
+  let html = readHtmlTemplate().replace("<title>Usage</title>", () => `<title>${title}</title>`).replace('<h1 id="us-title">Usage</h1>', () => `<h1 id="us-title">${title}</h1>`);
+  if (html.includes("/*__INITIAL_BOOTSTRAP__*/null")) {
+    let bootstrapJson = "null";
+    try {
+      const payload = buildOverviewPayload({
+        appDataDir,
+        dataDir,
+        pricingStore,
+        fxStore,
+        prefsStore,
+        query: {}
+      });
+      payload.update = updateStore.getState();
+      bootstrapJson = serializeInlineJson(payload);
+    } catch {
+    }
+    html = html.replace("/*__INITIAL_BOOTSTRAP__*/null", () => bootstrapJson);
+  }
+  return html;
+}
 G(
   server,
   "\u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\u754C\u9762",
@@ -38752,7 +39859,7 @@ G(
     }
   },
   async () => {
-    const html = readFileSync4(htmlPath, "utf8");
+    const html = renderAppHtml();
     return {
       contents: [
         {
@@ -38769,3 +39876,10 @@ G(
 );
 var transport = new StdioServerTransport();
 await server.connect(transport);
+var warmupTimer = setTimeout(() => {
+  try {
+    usageDashboard(appDataDir, { cacheDir: dataDir });
+  } catch {
+  }
+}, 0);
+warmupTimer.unref?.();

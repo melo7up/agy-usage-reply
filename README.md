@@ -35,6 +35,7 @@
 - **项目用量统计**：可点击联动的项目环形图 + 各项目 28 槽活动热力条（支持 `Token / 请求 / 费用` 切换与超过 6 个项目的展开/收起）。
 - **模型数据统计表**：请求次数、Token、缓存命中率、参考费用、平均速度与峰值速度。
 - **官方定价自动同步**：每次重启 Antigravity 启动插件、超过 24 小时或点击「刷新」时，自动从 Google AI Studio 与 Cloud 合作模型官方定价页同步最新模型单价并缓存到本地（支持 `HTTP_PROXY`/`HTTPS_PROXY`，离线自动无感回退内置/缓存价表）。
+- **自动检测更新与一键更新**：后台定时（6 小时 TTL + `ETag` 304 缓存）检查 GitHub Releases 最新版本；发现新版本后在标题栏显示提示，支持面板内查看更新日志、一键下载并校验 SHA-256 后原子覆盖安装（提示刷新 MCP 或重启 Antigravity 生效），也可忽略指定版本或跳转 Release 页面。
 
 ### 2. 原生状态栏进度规则（Rules）
 通过 `rules/AGENTS.md` 引导模型优先使用 Antigravity 原生 `update_focus` 折叠状态栏反馈阶段进展：
@@ -93,7 +94,11 @@ npm run build:release
 npm test
 ```
 
-产物位于 `release/agy-usage-stats-v1.0.0.zip` 及其 `.sha256` 校验文件，可直接上传到 GitHub Releases 分发给 Windows / macOS / Linux 用户。
+产物位于 `release/agy-usage-stats-v1.0.0.zip` 及其 `.sha256` 校验文件，可直接上传到 GitHub Releases（**请同时上传 `.zip` 与 `.sha256`** 以启用面板内校验自更新）分发给 Windows / macOS / Linux 用户。
+
+### 自动发版（GitHub Actions）
+
+仓库已内置 [.github/workflows/release.yml](.github/workflows/release.yml)：同步修改 `package.json` 和 `plugin.json` 的 `version` 后直接 `git push` 到 `main`，GitHub Actions 会自动安装依赖、打包、运行测试，并创建对应版本的 GitHub Release 且上传 `.zip` 与 `.sha256`（未变更版本号的普通 push 仅执行构建与测试，不会重复发版）。
 
 ## 与 agy-powertools 的差异说明
 

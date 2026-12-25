@@ -7,6 +7,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = join(root, 'dist');
 mkdirSync(distDir, { recursive: true });
 
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const pluginManifest = JSON.parse(readFileSync(join(root, 'plugin.json'), 'utf8'));
+if (pkg.version !== pluginManifest.version) {
+  throw new Error(`Version mismatch: package.json (${pkg.version}) !== plugin.json (${pluginManifest.version})`);
+}
+const version = String(pluginManifest.version || '1.0.0');
+const versionDefine = { __AGY_PLUGIN_VERSION__: JSON.stringify(version) };
+
 // 1. Bundle browser UI into a single self-contained CSP-compliant HTML document.
 const uiBuild = await esbuild.build({
   entryPoints: [join(root, 'src', 'ui', 'app.js')],
@@ -15,6 +23,7 @@ const uiBuild = await esbuild.build({
   format: 'iife',
   platform: 'browser',
   target: ['es2022'],
+  define: versionDefine,
   minify: true,
   legalComments: 'none'
 });
@@ -50,6 +59,7 @@ await esbuild.build({
   platform: 'node',
   target: ['node22'],
   external: ['node:*'],
+  define: versionDefine,
   banner: {
     js: "import { createRequire as __usCreateRequire } from 'node:module'; const require = __usCreateRequire(import.meta.url);"
   },

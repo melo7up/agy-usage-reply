@@ -20,9 +20,15 @@
             </svg>
           </span>
           <h1 id="us-title">Usage</h1>
+          <button type="button" id="us-version-btn" class="us-version-pill" title="点击检查更新" aria-label="插件版本与检查更新">v1.0.0</button>
           <span class="us-subtitle" id="us-subtitle">本地会话 SQLite 汇总</span>
         </div>
         <div class="us-header-actions">
+          <span id="us-updated-at" class="us-updated-at" aria-live="polite">正在加载…</span>
+          <button type="button" id="us-update-btn" class="us-btn us-btn-update" hidden>
+            <span class="us-update-dot" aria-hidden="true"></span>
+            <span id="us-update-btn-label">有新版本</span>
+          </button>
           <button type="button" id="us-refresh" class="us-btn" title="刷新本地用量数据" aria-label="刷新本地用量数据">
             <svg id="us-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -34,6 +40,8 @@
       </header>
 
       <div id="us-error" class="us-alert" role="alert" hidden></div>
+      <div id="us-update-banner" class="us-update-banner" role="status" hidden></div>
+      <section id="us-update-panel" class="us-update-panel" aria-label="插件更新" hidden></section>
 
       <section class="us-toolbar" aria-label="筛选与显示设置">
         <div class="us-toolbar-left">
@@ -70,10 +78,43 @@
         </div>
       </section>
 
-      <main id="us-content" class="us-stack"></main>
+      <main id="us-content" class="us-stack" aria-busy="true">
+        <div class="us-metrics">
+          <div class="us-card us-metric">
+            <div class="us-metric-head">
+              <span class="us-skel" style="width:72px;height:12px"></span>
+              <span class="us-skel" style="width:28px;height:28px"></span>
+            </div>
+            <span class="us-skel" style="width:96px;height:26px"></span>
+            <span class="us-skel" style="width:140px;height:12px"></span>
+            <span class="us-skel" style="width:100%;height:34px"></span>
+          </div>
+          <div class="us-card us-metric">
+            <div class="us-metric-head">
+              <span class="us-skel" style="width:72px;height:12px"></span>
+              <span class="us-skel" style="width:28px;height:28px"></span>
+            </div>
+            <span class="us-skel" style="width:96px;height:26px"></span>
+            <span class="us-skel" style="width:140px;height:12px"></span>
+            <span class="us-skel" style="width:100%;height:34px"></span>
+          </div>
+          <div class="us-card us-metric">
+            <div class="us-metric-head">
+              <span class="us-skel" style="width:72px;height:12px"></span>
+              <span class="us-skel" style="width:28px;height:28px"></span>
+            </div>
+            <span class="us-skel" style="width:96px;height:26px"></span>
+            <span class="us-skel" style="width:140px;height:12px"></span>
+            <span class="us-skel" style="width:100%;height:34px"></span>
+          </div>
+        </div>
+        <div class="us-card" style="padding:16px"><span class="us-skel" style="width:100%;height:112px"></span></div>
+        <div class="us-card" style="padding:16px"><span class="us-skel" style="width:100%;height:96px"></span></div>
+      </main>
     </div>
   </div>
   <div id="us-tooltip" class="us-tooltip" role="tooltip" hidden></div>
+  <script>window.__US_BOOTSTRAP__=/*__INITIAL_BOOTSTRAP__*/null;</script>
   <script>/*__INLINE_JS__*/</script>
 </body>
 </html>

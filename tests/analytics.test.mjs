@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { resetAnalyticsCache } from '../lib/analytics.mjs';
+import { resetAnalyticsCache, usageDashboard } from '../lib/analytics.mjs';
 import { dateRange, modelIdentity, summarizeRequests } from '../lib/dashboard.mjs';
 import { readDatabase } from '../lib/database.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { createPreferencesStore } from '../lib/preferences.mjs';
 import { createExchangeRateStore, createPricingStore, estimateCost, parseExchangeRate } from '../lib/pricing.mjs';
-import { createSyntheticAppData } from './helpers/synthetic-db.mjs';
+import { createSyntheticAppData, encodeGenerationBlob, encodeStepMetadata, encodeWorkspaceBlob } from './helpers/synthetic-db.mjs';
 
 test('modelIdentity normalizes model names and efforts', () => {
   assert.deepEqual(modelIdentity('Gemini 4 Neon (High)'), { id: 'gemini-neon', effort: 'high' });
@@ -128,6 +129,96 @@ test('synthetic SQLite DB decoding, overview aggregation, and preferences persis
     assert.ok(r.start <= now && r.end === now);
     const s = summarizeRequests([], r);
     assert.equal(s.requests.length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    resetAnalyticsCache();
+  }
+});
+
+test('usageDashboard incrementally detects DB, WAL, and new session DB changes without force', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-usage-incremental-test-'));
+  try {
+    const appDataDir = join(root, 'antigravity');
+    const dataDir = join(root, 'plugin-data');
+    const now = Date.now();
+    createSyntheticAppData(appDataDir, now);
+    resetAnalyticsCache();
+
+    const prefsStore = createPreferencesStore(dataDir);
+    const pricingStore = createPricingStore(dataDir);
+    const fxStore = createExchangeRateStore(dataDir);
+
+    // Enable WAL mode on conv-alpha.db so subsequent writes land in .db-wal
+    const alphaPath = join(appDataDir, 'conversations', 'conv-alpha.db');
+    const walDb = new DatabaseSync(alphaPath);
+    walDb.exec('PRAGMA journal_mode=WAL;');
+    walDb.close();
+
+    const first = buildOverviewPayload({ appDataDir, dataDir, pricingStore, fxStore, prefsStore, query: { range: '7d' }, now });
+    assert.equal(first.summary.totalRequests, 3);
+
+    // Wait briefly so mtime/updatedAtMs strictly advance on coarse filesystems
+    await new Promise(res => setTimeout(res, 20));
+
+    // Unchanged fast path still refreshes updatedAtMs
+    const unchanged = usageDashboard(appDataDir, { cacheDir: dataDir });
+    assert.equal(unchanged.totalRequests, 4);
+    assert.ok(unchanged.updatedAtMs > first.updatedAtMs, 'unchanged fast path should refresh updatedAtMs');
+
+    // Write a new request into conv-alpha.db (WAL mode)
+    const walWriter = new DatabaseSync(alphaPath);
+    walWriter.prepare('INSERT INTO steps (idx, step_type, status, metadata, step_payload) VALUES (?, ?, ?, ?, ?)')
+      .run(3, 1, 3, encodeStepMetadata(now - 5 * 60 * 1000), null);
+    walWriter.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)')
+      .run(2, encodeGenerationBlob({
+        requestId: 'req-wal-new',
+        modelName: 'Gemini 4 Neon (High)',
+        inputTokens: 500,
+        cacheReadTokens: 1000,
+        outputTokens: 200,
+        ttftMs: 300,
+        streamingMs: 900,
+        stepIndices: [3]
+      }));
+    walWriter.close();
+
+    // Non-force query immediately picks up the WAL write
+    const afterWal = buildOverviewPayload({ appDataDir, dataDir, pricingStore, fxStore, prefsStore, query: { range: '7d' }, now });
+    assert.equal(afterWal.summary.totalRequests, 4);
+
+    // Add a brand new session DB file
+    const gammaPath = join(appDataDir, 'conversations', 'conv-gamma.db');
+    const gammaDb = new DatabaseSync(gammaPath);
+    gammaDb.exec(`
+      CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+      CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);
+      CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB);
+    `);
+    gammaDb.prepare('INSERT INTO steps (idx, step_type, status, metadata, step_payload) VALUES (?, ?, ?, ?, ?)')
+      .run(0, 1, 3, encodeStepMetadata(now - 60 * 1000), null);
+    gammaDb.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)')
+      .run(0, encodeGenerationBlob({
+        requestId: 'req-gamma-1',
+        modelName: 'Gemini 4 Hydrogen (High)',
+        modelEnum: 1525,
+        inputTokens: 400,
+        cacheReadTokens: 800,
+        outputTokens: 150,
+        ttftMs: 250,
+        streamingMs: 600,
+        stepIndices: [0]
+      }));
+    gammaDb.prepare('INSERT INTO trajectory_metadata_blob (id, data) VALUES (?, ?)')
+      .run('main', encodeWorkspaceBlob('file:///Users/dev/project-gamma'));
+    gammaDb.close();
+
+    // Explicit maxAgeMs TTL is still respected when provided
+    const ttlCached = usageDashboard(appDataDir, { cacheDir: dataDir, maxAgeMs: 60000 });
+    assert.equal(ttlCached.totalRequests, 5, 'explicit maxAgeMs should return cached snapshot');
+
+    // Default (maxAgeMs omitted) immediately detects the new session DB
+    const afterNewDb = buildOverviewPayload({ appDataDir, dataDir, pricingStore, fxStore, prefsStore, query: { range: '7d' }, now });
+    assert.equal(afterNewDb.summary.totalRequests, 5);
   } finally {
     rmSync(root, { recursive: true, force: true });
     resetAnalyticsCache();
