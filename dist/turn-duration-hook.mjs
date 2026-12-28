@@ -45,13 +45,28 @@ function readTokenUnit(dataDir = getDefaultPluginDataDir()) {
     return "compact";
   }
 }
+var TURN_FOOTER_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><style>.s{stroke:#1f2328}.f{fill:#1f2328}@media(prefers-color-scheme:dark){.s{stroke:#e4e4e7}.f{fill:#e4e4e7}}</style><path class="s" d="M 4.7 19.4 A 9.2 9.2 0 1 1 19.3 19.4 Z" fill="none" stroke-width="2.1" stroke-linejoin="round"/><path class="s" d="M 12 6.3 V 8.3 M 7.2 8.1 L 8.5 9.6 M 16.8 8.1 L 15.5 9.6 M 4.7 12.5 L 6.6 12.9 M 19.3 12.5 L 17.4 12.9" fill="none" stroke-width="1.6"/><path class="f" d="M 9.3 9.5 L 11.2 15.2 L 12.8 14.4 Z"/><circle class="f" cx="12" cy="14.8" r="1.75"/></svg>';
+var TURN_FOOTER_ICON_DATA_URI = `data:image/svg+xml;base64,${Buffer.from(TURN_FOOTER_ICON_SVG, "utf8").toString("base64")}`;
+function escapeHtml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
 function formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens = 0, tokenUnit = "compact" }) {
-  const dur = formatDurationMs(durationMs);
-  const parts = [`\u23F1 \u672C\u8F6E\u8017\u65F6 ${dur}`, `${requestCount} \u6B21\u8BF7\u6C42`];
-  if (Number.isFinite(totalTokens) && totalTokens > 0) {
-    parts.push(`${formatTokenCount(totalTokens, tokenUnit)} Token`);
+  const dur = escapeHtml(formatDurationMs(durationMs));
+  const req = escapeHtml(String(requestCount));
+  const hasTok = Number.isFinite(totalTokens) && totalTokens > 0;
+  const tok = hasTok ? escapeHtml(formatTokenCount(totalTokens, tokenUnit)) : "";
+  const val = (text) => `<span style="color:#7c3aed;font-weight:600">${text}</span>`;
+  const lbl = (text) => `<span style="opacity:0.65">${text}</span>`;
+  const sep = '<span style="opacity:0.4"> \xB7 </span>';
+  const icon = `<img src="${TURN_FOOTER_ICON_DATA_URI}" width="15" height="15" alt="" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:2px" />`;
+  const parts = [
+    `${lbl("\u672C\u8F6E\u8017\u65F6 ")}${val(dur)}`,
+    `${lbl("\u8BF7\u6C42 ")}${val(`${req}\u6B21`)}`
+  ];
+  if (hasTok) {
+    parts.push(`${lbl("Token ")}${val(tok)}`);
   }
-  return `\`${parts.join(" \xB7 ")}\``;
+  return `${icon} <span style="font-size:12.5px;line-height:1.4">${parts.join(sep)}</span>`;
 }
 function parseTranscriptLines(rawText) {
   if (typeof rawText !== "string" || !rawText) return [];

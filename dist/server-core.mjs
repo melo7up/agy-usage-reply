@@ -3146,7 +3146,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.2.3" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.2.4" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();

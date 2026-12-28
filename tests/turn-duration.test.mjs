@@ -21,6 +21,28 @@ function writeTranscript(dir, name, steps) {
   return filePath;
 }
 
+function assertTurnFooterHtml(actual, { duration, requests, tokens }) {
+  const match = actual.match(/^<img src="data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)" width="15" height="15" alt="" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:2px" \/> <span style="font-size:12\.5px;line-height:1\.4">([\s\S]*)<\/span>$/);
+  assert.ok(match, `Unexpected footer HTML: ${actual}`);
+  const svg = Buffer.from(match[1], 'base64').toString('utf8');
+  assert.match(svg, /<svg\b/);
+  assert.match(svg, /prefers-color-scheme:dark/);
+  assert.ok(svg.includes('#1f2328') && svg.includes('#e4e4e7') && svg.includes('</svg>'));
+
+  const val = text => `<span style="color:#7c3aed;font-weight:600">${text}</span>`;
+  const lbl = text => `<span style="opacity:0.65">${text}</span>`;
+  const sep = '<span style="opacity:0.4"> · </span>';
+  const expectedParts = [
+    `${lbl('本轮耗时 ')}${val(duration)}`,
+    `${lbl('请求 ')}${val(`${requests}次`)}`
+  ];
+  if (tokens !== undefined) {
+    expectedParts.push(`${lbl('Token ')}${val(tokens)}`);
+  }
+  assert.equal(match[2], expectedParts.join(sep));
+  return svg;
+}
+
 test('formatDurationMs and formatTokenCount handle boundary values', () => {
   assert.equal(formatDurationMs(-10), '0s');
   assert.equal(formatDurationMs(0), '<1s');
@@ -39,13 +61,17 @@ test('formatDurationMs and formatTokenCount handle boundary values', () => {
   assert.equal(formatTokenCount(125_000_000, 'zh'), '1.25亿');
   assert.equal(formatTokenCount(850, 'zh'), '850');
 
-  assert.equal(
+  assertTurnFooterHtml(
     formatTurnFooterMarkdown({ durationMs: 792_000, requestCount: 35, totalTokens: 5_806_764, tokenUnit: 'compact' }),
-    '`⏱ 本轮耗时 13m 12s · 35 次请求 · 5.81M Token`'
+    { duration: '13m 12s', requests: 35, tokens: '5.81M' }
   );
-  assert.equal(
+  assertTurnFooterHtml(
     formatTurnFooterMarkdown({ durationMs: 44_000, requestCount: 4, totalTokens: 0, tokenUnit: 'compact' }),
-    '`⏱ 本轮耗时 44s · 4 次请求`'
+    { duration: '44s', requests: 4 }
+  );
+  assertTurnFooterHtml(
+    formatTurnFooterMarkdown({ durationMs: 500, requestCount: 1, totalTokens: 0, tokenUnit: 'compact' }),
+    { duration: '&lt;1s', requests: 1 }
   );
 });
 
@@ -70,17 +96,12 @@ test('evaluatePostInvocation emits user_markdown only on final reply and skips i
       { transcriptPath: finalTurn, initialNumSteps: 3 },
       { nowMs: Date.parse('2026-12-25T08:00:44Z'), dataDir: dir }
     );
-    assert.deepEqual(res, {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: '',
-            metadata: {
-              user_markdown: '`⏱ 本轮耗时 44s · 2 次请求 · 11K Token`'
-            }
-          }
-        }
-      ]
+    assert.equal(res.injectSteps.length, 1);
+    assert.equal(res.injectSteps[0].systemMessage.systemMessage, '');
+    assertTurnFooterHtml(res.injectSteps[0].systemMessage.metadata.user_markdown, {
+      duration: '44s',
+      requests: 2,
+      tokens: '11K'
     });
 
     // Respects preferences.json tokenUnit: 'zh'
@@ -89,7 +110,11 @@ test('evaluatePostInvocation emits user_markdown only on final reply and skips i
       { transcriptPath: finalTurn, initialNumSteps: 3 },
       { nowMs: Date.parse('2026-12-25T08:00:44Z'), dataDir: dir }
     );
-    assert.equal(zhRes.injectSteps[0].systemMessage.metadata.user_markdown, '`⏱ 本轮耗时 44s · 2 次请求 · 1.1万 Token`');
+    assertTurnFooterHtml(zhRes.injectSteps[0].systemMessage.metadata.user_markdown, {
+      duration: '44s',
+      requests: 2,
+      tokens: '1.1万'
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -117,7 +142,11 @@ test('evaluatePostInvocation skips waiting pauses for background tasks and respe
       { step_index: 4, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-25T08:06:01Z', input_tokens: 2000, output_tokens: 500, content: '全部通过。' }
     ]);
     const finRes = evaluatePostInvocation({ transcriptPath: finished, initialNumSteps: 4 }, { nowMs: Date.parse('2026-12-25T08:06:10Z'), dataDir: dir });
-    assert.equal(finRes.injectSteps[0].systemMessage.metadata.user_markdown, '`⏱ 本轮耗时 6m 10s · 2 次请求 · 2.5K Token`');
+    assertTurnFooterHtml(finRes.injectSteps[0].systemMessage.metadata.user_markdown, {
+      duration: '6m 10s',
+      requests: 2,
+      tokens: '2.5K'
+    });
 
     // IsDaemon: true does not block
     const daemon = writeTranscript(dir, 'daemon.jsonl', [
@@ -253,7 +282,11 @@ test('evaluatePostInvocation ignores literal async markers quoted inside read_fi
       { step_index: 4, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-25T08:00:05Z', input_tokens: 1200, output_tokens: 300, content: '已核对 diff。' }
     ]);
     const res = evaluatePostInvocation({ transcriptPath: quoted, initialNumSteps: 4 }, { nowMs: Date.parse('2026-12-25T08:00:12Z'), dataDir: dir });
-    assert.equal(res.injectSteps[0].systemMessage.metadata.user_markdown, '`⏱ 本轮耗时 12s · 2 次请求 · 1.5K Token`');
+    assertTurnFooterHtml(res.injectSteps[0].systemMessage.metadata.user_markdown, {
+      duration: '12s',
+      requests: 2,
+      tokens: '1.5K'
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -277,7 +310,10 @@ test('dist/turn-duration-hook.mjs CLI emits valid JSON and fails open on malform
     const parsed = JSON.parse(okRun.stdout.trim());
     assert.equal(parsed.injectSteps.length, 1);
     assert.equal(parsed.injectSteps[0].systemMessage.systemMessage, '');
-    assert.match(parsed.injectSteps[0].systemMessage.metadata.user_markdown, /^`⏱ 本轮耗时 .+ · 1 次请求 · 1\.5K Token`$/);
+    assert.match(
+      parsed.injectSteps[0].systemMessage.metadata.user_markdown,
+      /^<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+" width="15" height="15" alt="" style="[^"]+" \/> <span style="font-size:12\.5px;line-height:1\.4"><span style="opacity:0\.65">本轮耗时 <\/span><span style="color:#7c3aed;font-weight:600">.+<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">请求 <\/span><span style="color:#7c3aed;font-weight:600">1次<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">Token <\/span><span style="color:#7c3aed;font-weight:600">1\.5K<\/span><\/span>$/
+    );
 
     const badRun = spawnSync(process.execPath, [hookBin], {
       input: '{not valid json',
