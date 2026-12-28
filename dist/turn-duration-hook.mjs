@@ -55,7 +55,7 @@ function formatTurnFooterMarkdown({ durationMs, requestCount, totalTokens = 0, t
   const req = escapeHtml(String(requestCount));
   const hasTok = Number.isFinite(totalTokens) && totalTokens > 0;
   const tok = hasTok ? escapeHtml(formatTokenCount(totalTokens, tokenUnit)) : "";
-  const val = (text) => `<span style="color:#7c3aed;font-weight:600">${text}</span>`;
+  const val = (text) => `<span style="color:#2563eb;font-weight:600">${text}</span>`;
   const lbl = (text) => `<span style="opacity:0.65">${text}</span>`;
   const sep = '<span style="opacity:0.4"> \xB7 </span>';
   const icon = `<img src="${TURN_FOOTER_ICON_DATA_URI}" width="15" height="15" alt="" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:2px" />`;

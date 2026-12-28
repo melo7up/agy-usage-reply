@@ -29,7 +29,7 @@ function assertTurnFooterHtml(actual, { duration, requests, tokens }) {
   assert.match(svg, /prefers-color-scheme:dark/);
   assert.ok(svg.includes('#1f2328') && svg.includes('#e4e4e7') && svg.includes('</svg>'));
 
-  const val = text => `<span style="color:#7c3aed;font-weight:600">${text}</span>`;
+  const val = text => `<span style="color:#2563eb;font-weight:600">${text}</span>`;
   const lbl = text => `<span style="opacity:0.65">${text}</span>`;
   const sep = '<span style="opacity:0.4"> · </span>';
   const expectedParts = [
@@ -312,7 +312,7 @@ test('dist/turn-duration-hook.mjs CLI emits valid JSON and fails open on malform
     assert.equal(parsed.injectSteps[0].systemMessage.systemMessage, '');
     assert.match(
       parsed.injectSteps[0].systemMessage.metadata.user_markdown,
-      /^<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+" width="15" height="15" alt="" style="[^"]+" \/> <span style="font-size:12\.5px;line-height:1\.4"><span style="opacity:0\.65">本轮耗时 <\/span><span style="color:#7c3aed;font-weight:600">.+<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">请求 <\/span><span style="color:#7c3aed;font-weight:600">1次<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">Token <\/span><span style="color:#7c3aed;font-weight:600">1\.5K<\/span><\/span>$/
+      /^<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+" width="15" height="15" alt="" style="[^"]+" \/> <span style="font-size:12\.5px;line-height:1\.4"><span style="opacity:0\.65">本轮耗时 <\/span><span style="color:#2563eb;font-weight:600">.+<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">请求 <\/span><span style="color:#2563eb;font-weight:600">1次<\/span><span style="opacity:0\.4"> · <\/span><span style="opacity:0\.65">Token <\/span><span style="color:#2563eb;font-weight:600">1\.5K<\/span><\/span>$/
     );
 
     const badRun = spawnSync(process.execPath, [hookBin], {
