@@ -6,8 +6,8 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 });
 
 // src/server-core.mjs
-import { existsSync as existsSync7, readFileSync as readFileSync6, statSync as statSync3 } from "node:fs";
-import { join as join7 } from "node:path";
+import { existsSync as existsSync7, readFileSync as readFileSync7, statSync as statSync4 } from "node:fs";
+import { join as join8 } from "node:path";
 
 // lib/analytics.mjs
 import { existsSync as existsSync2, readdirSync, readFileSync, statSync as statSync2 } from "node:fs";
@@ -502,7 +502,8 @@ function readDatabase(appDataDir, conversationId, { force = false } = {}) {
 
 // lib/dashboard.mjs
 var DAY_DURATION_MS = 864e5;
-var RANGE_PRESETS = Object.freeze(["7d", "today", "24h", "yesterday", "week", "month", "30d", "all", "custom"]);
+var DEFAULT_RANGE = "today";
+var RANGE_PRESETS = Object.freeze(["7d", "weeklyQuota", "today", "24h", "yesterday", "week", "month", "30d", "all", "custom"]);
 function modelIdentity(label = "") {
   const raw = String(label || "").trim();
   const effort = raw.match(/\((low|medium|high|xhigh|extra\s+high|max|minimal|thinking)\)|[-_\s](low|medium|high|xhigh|extra\s+high|max|minimal)$/i);
@@ -528,14 +529,16 @@ function formatYmd(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-function dateRange(preset = "7d", now = Date.now(), custom = {}) {
+function dateRange(preset = DEFAULT_RANGE, now = Date.now(), custom = {}) {
   const end = new Date(now);
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
-  let resolvedPreset = RANGE_PRESETS.includes(preset) ? preset : "7d";
+  let resolvedPreset = RANGE_PRESETS.includes(preset) ? preset : DEFAULT_RANGE;
   let startMs;
   let endMs = now;
-  if (resolvedPreset === "today") {
+  if (resolvedPreset === "weeklyQuota") {
+    startMs = Number.isFinite(custom.quotaStart) ? custom.quotaStart : null;
+  } else if (resolvedPreset === "today") {
     startMs = +start;
   } else if (resolvedPreset === "24h") {
     startMs = now - DAY_DURATION_MS;
@@ -579,7 +582,7 @@ function dateRange(preset = "7d", now = Date.now(), custom = {}) {
     preset: resolvedPreset,
     start: startMs,
     end: endMs,
-    startDate: formatYmd(startMs),
+    startDate: startMs == null ? null : formatYmd(startMs),
     endDate: formatYmd(resolvedPreset === "custom" || resolvedPreset === "yesterday" ? Math.max(startMs, endMs - 1) : endMs),
     oldestTimestamp: Number.isFinite(custom?.oldestTimestamp) ? custom.oldestTimestamp : null
   };
@@ -1162,9 +1165,253 @@ function usageDashboard(appDataDir = getDefaultAppDataDir(), options = {}) {
   return value;
 }
 
-// lib/pricing.mjs
-import { existsSync as existsSync3, readFileSync as readFileSync2 } from "node:fs";
+// lib/desktop-quota.mjs
+import { spawn } from "node:child_process";
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { mkdtempSync, readFileSync as readFileSync2, rmSync, statSync as statSync3 } from "node:fs";
+import http from "node:http";
+import { homedir as homedir2, tmpdir } from "node:os";
 import { join as join3 } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+// lib/weekly-quota.mjs
+var WEEK_MS = 7 * DAY_DURATION_MS;
+function resetTimestamp(value) {
+  if (typeof value === "string") return Date.parse(value);
+  if (!value || value.seconds == null) return NaN;
+  const seconds = Number(value.seconds);
+  const nanos = Number(value.nanos ?? 0);
+  if (!Number.isInteger(seconds) || !Number.isInteger(nanos) || nanos < 0 || nanos >= 1e9) return NaN;
+  return seconds * 1e3 + Math.trunc(nanos / 1e6);
+}
+function parseGeminiWeeklyQuota(payload) {
+  const groups = payload?.groups;
+  if (!Array.isArray(groups)) return null;
+  const resets = /* @__PURE__ */ new Set();
+  let separateArgon = false;
+  for (const group of groups) {
+    if (!Array.isArray(group?.buckets)) continue;
+    for (const bucket of group.buckets) {
+      if (bucket?.window !== "weekly" || bucket.disabled === true) continue;
+      if (bucket.bucketId === "gemini-weekly") resets.add(resetTimestamp(bucket.resetTime));
+      if (bucket.bucketId === "argon-weekly") separateArgon = true;
+    }
+  }
+  const [resetMs] = resets;
+  return resets.size === 1 && Number.isFinite(resetMs) ? { resetMs, separateArgon } : null;
+}
+function weeklyQuotaRange(snapshot, now, requests = []) {
+  const resetMs = snapshot?.schedule?.resetMs;
+  const weekStartMs = resetMs - WEEK_MS;
+  const checkedAtMs = snapshot?.checkedAtMs ?? null;
+  if (!Number.isFinite(resetMs) || resetMs <= now || weekStartMs > now) {
+    return { quota: { status: snapshot ? "unavailable" : "loading", checkedAtMs }, requests: [], start: null };
+  }
+  let announcement;
+  for (const event of snapshot.announcements ?? []) {
+    if (event.announcedAtMs > (announcement?.announcedAtMs ?? weekStartMs) && event.announcedAtMs <= now) {
+      announcement = event;
+    }
+  }
+  const startMs = announcement?.announcedAtMs ?? weekStartMs;
+  const selected = requests.filter((request) => {
+    const time = request.timestampMs;
+    if (!Number.isFinite(time) || time < startMs || time >= now) return false;
+    const id = modelIdentity(request.model).id;
+    return /^gemini(?:-|$)/.test(id) && !/^gemini-pro-orchestrator-gpt(?:-|$)/.test(id) && !(snapshot.schedule.separateArgon && /(?:^|-)argon(?:-|$)/.test(id));
+  });
+  const quota = { status: "ready", checkedAtMs, startMs, resetMs };
+  if (announcement) quota.announcement = announcement;
+  if (snapshot.announcements === null) quota.announcementUnavailable = true;
+  return { quota, requests: selected, start: startMs };
+}
+function createQuotaReader(load, now = Date.now) {
+  let snapshot;
+  let pending;
+  return {
+    get({ refresh = false } = {}) {
+      if (pending) return pending;
+      const time = now();
+      const age = time - (snapshot?.checkedAtMs ?? -Infinity);
+      const resetMs = snapshot?.schedule?.resetMs;
+      const crossedReset = resetMs > snapshot?.checkedAtMs && resetMs <= time;
+      const maxAge = refresh ? 3e3 : snapshot?.schedule ? 12e4 : 3e4;
+      if (!crossedReset && age >= 0 && age < maxAge) return Promise.resolve(snapshot);
+      pending = Promise.resolve().then(load).catch(() => null).then((schedule) => {
+        snapshot = { checkedAtMs: now(), schedule };
+        return snapshot;
+      }).finally(() => {
+        pending = null;
+      });
+      return pending;
+    }
+  };
+}
+
+// lib/desktop-quota.mjs
+var QUOTA_PATH = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary";
+var QUOTA_RESPONSE_LIMIT = 1024 * 1024;
+function findDesktop() {
+  if (process.platform !== "darwin") return null;
+  for (const root of ["/Applications", join3(homedir2(), "Applications")]) {
+    const contents = join3(root, "Antigravity.app", "Contents");
+    const binary = join3(contents, "Resources", "bin", "language_server");
+    try {
+      if (!statSync3(binary).isFile()) continue;
+      const plist = readFileSync2(join3(contents, "Info.plist"), "utf8");
+      const version = /<key>CFBundleShortVersionString<\/key>\s*<string>(\d+\.\d+\.\d+(?:\.\d+)?)<\/string>/.exec(plist)?.[1];
+      if (version) return { binary, version };
+    } catch {
+    }
+  }
+  return null;
+}
+function queryQuota(port, csrf, signal) {
+  return new Promise((resolve4, reject) => {
+    const agent = new http.Agent();
+    const req = http.request({
+      hostname: "127.0.0.1",
+      port,
+      path: QUOTA_PATH,
+      method: "POST",
+      agent,
+      signal,
+      headers: { "Content-Type": "application/json", "Connect-Protocol-Version": "1", "X-Codeium-Csrf-Token": csrf }
+    }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        resolve4(null);
+        return;
+      }
+      let size = 0;
+      const chunks = [];
+      res.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > QUOTA_RESPONSE_LIMIT) req.destroy(new Error("Quota response too large"));
+        else chunks.push(chunk);
+      });
+      res.once("error", reject);
+      res.once("end", () => {
+        try {
+          resolve4(JSON.parse(Buffer.concat(chunks)));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+    req.once("close", () => agent.destroy());
+    req.once("error", reject);
+    req.end("{}");
+  });
+}
+async function fetchDesktopQuota() {
+  const desktop = findDesktop();
+  if (!desktop) return null;
+  const scratch = mkdtempSync(join3(tmpdir(), "agy-usage-quota-"));
+  const csrf = randomUUID2();
+  const lifetime = new AbortController();
+  const timeout = setTimeout(() => lifetime.abort(), 8e3);
+  let child;
+  let closed;
+  function stop(signal = "SIGKILL") {
+    if (child?.pid) {
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+      }
+    }
+  }
+  function cleanScratch() {
+    try {
+      rmSync(scratch, { recursive: true, force: true });
+    } catch {
+    }
+  }
+  function stopOnExit() {
+    stop();
+    cleanScratch();
+  }
+  const onTerm = () => stopOnSignal("SIGTERM");
+  const onInt = () => stopOnSignal("SIGINT");
+  function removeListeners() {
+    process.removeListener("exit", stopOnExit);
+    process.removeListener("SIGTERM", onTerm);
+    process.removeListener("SIGINT", onInt);
+  }
+  function stopOnSignal(signal) {
+    stopOnExit();
+    removeListeners();
+    process.kill(process.pid, signal);
+  }
+  process.once("exit", stopOnExit);
+  process.once("SIGTERM", onTerm);
+  process.once("SIGINT", onInt);
+  try {
+    child = spawn(desktop.binary, [
+      "--standalone",
+      "--override_ide_name",
+      "antigravity",
+      "--subclient_type",
+      "hub",
+      "--override_ide_version",
+      desktop.version,
+      "--override_user_agent_name",
+      "antigravity",
+      "--https_server_port",
+      "0",
+      "--http_server_port",
+      "0",
+      "--csrf_token",
+      csrf,
+      "--app_data_dir",
+      "antigravity",
+      "--gemini_dir",
+      scratch,
+      "--api_server_url",
+      "https://generativelanguage.googleapis.com",
+      "--cloud_code_endpoint",
+      "https://daily-cloudcode-pa.googleapis.com"
+    ], {
+      cwd: scratch,
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+      env: { ...process.env, ANTIGRAVITY_GEMINI_DIR: scratch, ANTIGRAVITY_VSCODE_HOST: "1" }
+    });
+    child.once("error", () => lifetime.abort());
+    closed = new Promise((resolve4) => child.once("close", () => {
+      lifetime.abort();
+      resolve4();
+    }));
+    let port;
+    for (const stream of [child.stdout, child.stderr]) {
+      let tail = "";
+      stream.on("data", (chunk) => {
+        const text = tail + chunk.toString();
+        port ||= Number(/listening on \w+ port at (\d+) for HTTP\b/i.exec(text)?.[1]);
+        if (/ANTIGRAVITY_OPEN_URL:/.test(text)) lifetime.abort();
+        tail = text.slice(-128);
+      });
+    }
+    while (!port && !lifetime.signal.aborted) await delay(100, void 0, { signal: lifetime.signal });
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || lifetime.signal.aborted) return null;
+    const payload = await queryQuota(port, csrf, lifetime.signal);
+    return parseGeminiWeeklyQuota(payload?.response ?? payload);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+    lifetime.abort();
+    stop("SIGTERM");
+    if (closed) await Promise.race([closed, delay(400, void 0, { ref: false })]);
+    stop();
+    removeListeners();
+    cleanScratch();
+  }
+}
+
+// lib/pricing.mjs
+import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:fs";
+import { join as join4 } from "node:path";
 var SOURCE = "https://aistudio.google.com/docs/pricing";
 var PARTNER_SOURCE = "https://cloud.google.com/model-garden/partner-models/pricing";
 var VERIFIED_AT = "2026-11-19";
@@ -1335,12 +1582,12 @@ function parsePartnerPricing(html, date = (/* @__PURE__ */ new Date()).toISOStri
   return rates;
 }
 function createPricingStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join3(directory, "pricing.json");
+  const path = join4(directory, "pricing.json");
   const defaults = [...BASELINE, ...PARTNER_BASELINE];
   let inFlight = null;
   const get = () => {
     try {
-      const data = JSON.parse(readFileSync2(path, "utf8"));
+      const data = JSON.parse(readFileSync3(path, "utf8"));
       if (Array.isArray(data.rates)) {
         return {
           ...data,
@@ -1413,14 +1660,14 @@ function parseExchangeRate(json) {
   return isValidFxRate(val) ? val : null;
 }
 function createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs = 24 * 60 * 60 * 1e3 } = {}) {
-  const path = join3(directory, "fx-rate.json");
+  const path = join4(directory, "fx-rate.json");
   let inFlight = null;
   let memoryFallback = null;
   const fallbackResult = () => ({ rate: DEFAULT_CNY_RATE, source: "fallback", updatedAt: null });
   const get = () => {
     if (existsSync3(path)) {
       try {
-        const data = JSON.parse(readFileSync2(path, "utf8"));
+        const data = JSON.parse(readFileSync3(path, "utf8"));
         if (data && typeof data === "object" && isValidFxRate(data.usdToCny)) {
           const updatedAt = typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) && data.updatedAt > 0 ? data.updatedAt : null;
           const source = typeof data.source === "string" && data.source ? data.source : "cache";
@@ -1475,13 +1722,13 @@ function createExchangeRateStore(directory, { fetcher = globalThis.fetch, ttlMs 
 }
 
 // lib/preferences.mjs
-import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
-import { join as join4 } from "node:path";
+import { existsSync as existsSync4, readFileSync as readFileSync4 } from "node:fs";
+import { join as join5 } from "node:path";
 var CURRENCIES = Object.freeze(["USD", "CNY"]);
 var TOKEN_UNITS = Object.freeze(["compact", "zh"]);
 var PRICING_MODES = Object.freeze(["standard", "promo"]);
 var DEFAULT_PREFERENCES = Object.freeze({
-  range: "7d",
+  range: DEFAULT_RANGE,
   currency: "USD",
   tokenUnit: "compact",
   pricingMode: "standard"
@@ -1503,12 +1750,12 @@ function normalizePreferences(raw = {}) {
   };
 }
 function createPreferencesStore(directory) {
-  const filePath = join4(directory, "preferences.json");
+  const filePath = join5(directory, "preferences.json");
   return {
     get() {
       try {
         if (!existsSync4(filePath)) return normalizePreferences();
-        return normalizePreferences(JSON.parse(readFileSync3(filePath, "utf8")));
+        return normalizePreferences(JSON.parse(readFileSync4(filePath, "utf8")));
       } catch {
         return normalizePreferences();
       }
@@ -1708,6 +1955,7 @@ function buildOverviewPayload({
   pricingStore,
   fxStore,
   prefsStore,
+  quotaSnapshot,
   query = {},
   now = Date.now()
 } = {}) {
@@ -1718,14 +1966,17 @@ function buildOverviewPayload({
     tokenUnit: query.tokenUnit ?? savedPrefs.tokenUnit,
     pricingMode: query.pricingMode ?? savedPrefs.pricingMode
   });
-  const dashboard = usageDashboard(appDataDir, {
+  const isQuota = effectivePrefs.range === "weeklyQuota";
+  const quotaWindow = isQuota ? weeklyQuotaRange(quotaSnapshot, now) : null;
+  const dashboard = quotaWindow && quotaWindow.quota.status !== "ready" ? null : usageDashboard(appDataDir, {
     cacheDir: dataDir,
     force: query.force === true,
     maxAgeMs: query.force === true ? 0 : void 0
   });
   const pricingState = pricingStore.get();
   const fxState = fxStore.get();
-  const pricedRequests = dashboard.requests.map((r) => ({
+  const weekly = isQuota && dashboard ? weeklyQuotaRange(quotaSnapshot, now, dashboard.requests) : quotaWindow;
+  const pricedRequests = (weekly?.requests ?? dashboard?.requests ?? []).map((r) => ({
     ...r,
     costUsd: estimateCost(r, pricingState.rates, { pricingMode: effectivePrefs.pricingMode })
   }));
@@ -1734,12 +1985,10 @@ function buildOverviewPayload({
   const range = dateRange(effectivePrefs.range, now, {
     start: query.start,
     end: query.end,
+    quotaStart: weekly?.start,
     oldestTimestamp: oldestTimestamp ?? now
   });
-  const summary = summarizeRequests(pricedRequests, range);
-  const avgCost = summary.priced > 0 && summary.cost != null ? summary.cost / summary.priced : null;
-  const activeModels = summary.models.filter((m) => m.requests > 0);
-  return {
+  const base = {
     prefs: effectivePrefs,
     fx: fxState,
     pricing: {
@@ -1749,6 +1998,14 @@ function buildOverviewPayload({
       rateCount: pricingState.rates.length
     },
     range,
+    ...weekly && { quota: weekly.quota },
+    updatedAtMs: dashboard?.updatedAtMs || now
+  };
+  if (!dashboard) return { ...base, summary: null };
+  const summary = summarizeRequests(pricedRequests, range);
+  const avgCost = summary.priced > 0 && summary.cost != null ? summary.cost / summary.priced : null;
+  return {
+    ...base,
     summary: {
       totalRequests: summary.requests.length,
       success: summary.success,
@@ -1769,12 +2026,12 @@ function buildOverviewPayload({
       models: distributionModels(summary.models, 5)
     },
     projects: buildProjects(summary.requests, range),
-    models: activeModels,
-    updatedAtMs: dashboard.updatedAtMs || now
+    models: summary.models.filter((m) => m.requests > 0)
   };
 }
 var RANGE_LABELS = {
   "7d": "\u6700\u8FD1 7 \u5929",
+  weeklyQuota: "\u672C\u8F6E\u989D\u5EA6\u5185",
   today: "\u4ECA\u5929",
   "24h": "\u6700\u8FD1 24 \u5C0F\u65F6",
   yesterday: "\u6628\u5929",
@@ -1803,11 +2060,20 @@ function formatMoney(value, currency, fxRate) {
   return `${amt < 0 ? "-" : ""}${isCny ? "\xA5" : "$"}${abs.toFixed(abs !== 0 && abs < 0.01 ? 4 : 2)}`;
 }
 function formatOverviewTextSummary(payload) {
-  const { prefs, fx, range, summary, models } = payload;
+  const { prefs, fx, range, summary, models, quota } = payload;
   const label = RANGE_LABELS[range.preset] || range.preset;
+  const title = `## \u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\uFF08${label}\uFF09`;
+  if (!summary) return `${title}
+${quota?.status === "loading" ? "\u6B63\u5728\u83B7\u53D6 Gemini \u5468\u989D\u5EA6\u5468\u671F\u2026" : "\u6682\u65E0\u6CD5\u83B7\u53D6 Gemini \u5468\u989D\u5EA6\u5468\u671F\u3002"}`;
+  const fmt = (ms) => new Date(ms).toLocaleString("zh-CN", { hour12: false });
+  const rangeLines = quota ? [
+    "- \u7EDF\u8BA1\u53E3\u5F84\uFF1A\u6309 Gemini \u5468\u989D\u5EA6\uFF0C\u53EA\u7EDF\u8BA1\u672C\u673A Gemini \u7528\u91CF\u3002",
+    `- Gemini\uFF1A${fmt(quota.startMs)} \u8D77\uFF0C\u4E0B\u6B21\u5468\u91CD\u7F6E ${fmt(quota.resetMs)}`,
+    quota.announcement ? `- \u8D77\u70B9\u6309[\u5B98\u65B9\u8865\u989D\u516C\u544A](${quota.announcement.sourceUrl})\u7684\u53D1\u5E03\u65F6\u95F4\u4F30\u7B97\uFF0C\u4E0D\u4EE3\u8868\u8D26\u53F7\u5B9E\u9645\u5230\u8D26\u65F6\u95F4\u3002` : quota.announcementUnavailable ? "- \u6682\u65E0\u6CD5\u67E5\u8BE2\u8865\u989D\u516C\u544A\uFF0C\u8D77\u70B9\u6309\u5E38\u89C4\u5468\u5468\u671F\u63A8\u7B97\u3002" : "- \u8D77\u70B9\u6309\u4E0B\u6B21\u5468\u91CD\u7F6E\u65F6\u95F4\u63A8\u7B97\u3002"
+  ] : [`- \u7EDF\u8BA1\u8303\u56F4\uFF1A${range.startDate} \u81F3 ${range.endDate}`];
   const lines = [
-    `## \u7528\u91CF\u7EDF\u8BA1\u6982\u89C8\uFF08${label}\uFF09`,
-    `- \u7EDF\u8BA1\u8303\u56F4\uFF1A${range.startDate} \u81F3 ${range.endDate}`,
+    title,
+    ...rangeLines,
     `- \u8BF7\u6C42\u6B21\u6570\uFF1A${summary.totalRequests}\uFF08\u6210\u529F ${summary.success}\uFF0C\u9519\u8BEF ${summary.errors}\uFF09`,
     `- \u7D2F\u8BA1 Token\uFF1A${formatTokenCount(summary.tokens, prefs.tokenUnit)}\uFF08\u8F93\u5165 ${formatTokenCount(summary.inputTokens + summary.cacheReadTokens, prefs.tokenUnit)} / \u8F93\u51FA ${formatTokenCount(summary.outputTokens, prefs.tokenUnit)}\uFF09`,
     `- \u7F13\u5B58\u547D\u4E2D\u7387\uFF1A${summary.cacheHitPercent == null ? "-" : `${summary.cacheHitPercent.toFixed(1)}%`}`,
@@ -1824,21 +2090,79 @@ function formatOverviewTextSummary(payload) {
   return lines.join("\n");
 }
 
+// lib/quota-announcements.mjs
+var TIMELINE_URL = "https://antigravityreset.online/api/timeline.json";
+var MAX_BYTES = 1024 * 1024;
+function parseAnnouncements(payload) {
+  if (payload?.schema_version !== "1.0" || !Array.isArray(payload.events)) return null;
+  return payload.events.flatMap((event) => {
+    if (event?.verification_status !== "verified" || !Array.isArray(event.audience) || !event.audience.includes("everyone") || !Array.isArray(event.models) || !event.models.some((model) => model === "Gemini" || model === "All models")) {
+      return [];
+    }
+    const sourceUrl = event.source_url;
+    const source = typeof sourceUrl === "string" && /^https:\/\/x\.com\/(antigravity|_mohansolo|_anshulr)\/status\/\d+$/i.exec(sourceUrl);
+    const announcedAtMs = typeof event.announced_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(event.announced_at) ? Date.parse(event.announced_at) : NaN;
+    if (!source || typeof event.author_handle !== "string" || event.author_handle.toLowerCase() !== `@${source[1].toLowerCase()}` || !Number.isFinite(announcedAtMs)) return [];
+    return [{ announcedAtMs, sourceUrl }];
+  });
+}
+async function fetchAnnouncements(fetcher) {
+  const response = await fetcher(TIMELINE_URL, {
+    headers: { Accept: "application/json" },
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(3e3)
+  });
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    return null;
+  }
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return parseAnnouncements(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+}
+function createQuotaAnnouncementReader({ fetcher = globalThis.fetch, now = Date.now } = {}) {
+  let events = null;
+  let checkedAt = -Infinity;
+  let pending;
+  return {
+    get({ refresh = false } = {}) {
+      if (pending) return pending;
+      const age = now() - checkedAt;
+      const maxAge = refresh ? 3e3 : events === null ? 3e4 : 3e5;
+      if (age >= 0 && age < maxAge) return Promise.resolve(events);
+      pending = fetchAnnouncements(fetcher).catch(() => null).then((value) => {
+        checkedAt = now();
+        events = value;
+        return events;
+      }).finally(() => {
+        pending = null;
+      });
+      return pending;
+    }
+  };
+}
+
 // lib/updater.mjs
 import { execFile, execFileSync } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync, readFileSync as readFileSync5, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname as dirname2, isAbsolute, join as join6, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
+import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync6, rmSync as rmSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import { dirname as dirname2, isAbsolute, join as join7, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
 // lib/installer.mjs
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, rmSync } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { join as join5, resolve as resolve2 } from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, rmSync as rmSync2 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { join as join6, resolve as resolve2 } from "node:path";
 var PLUGIN_NAME = "agy-usage-stats";
 var INSTALL_MANIFEST_FILE = ".agy-usage-stats-install.json";
 var MIN_NODE_VERSION = [22, 13];
@@ -1931,16 +2255,16 @@ function probeVersion(result) {
   if (typeof result === "string") return result;
   return String(result?.version ?? result?.stdout ?? "");
 }
-function resolveInstallPaths({ home = homedir2(), targetDir } = {}) {
+function resolveInstallPaths({ home = homedir3(), targetDir } = {}) {
   const resolvedHome = resolve2(home);
-  const pluginDir = targetDir ? resolve2(targetDir) : join5(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
-  const dataDir = join5(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
+  const pluginDir = targetDir ? resolve2(targetDir) : join6(resolvedHome, ".gemini", "config", "plugins", PLUGIN_NAME);
+  const dataDir = join6(resolvedHome, ".gemini", "antigravity", "plugin_data", PLUGIN_NAME);
   return { home: resolvedHome, pluginDir, dataDir };
 }
 function resolveWindowsNodeCommand({
   platform = process.platform,
   env = process.env,
-  home = homedir2(),
+  home = homedir3(),
   execPath = process.execPath,
   probeNode = defaultProbeNode,
   findNodeInPath = defaultFindNodeInPath
@@ -1950,7 +2274,7 @@ function resolveWindowsNodeCommand({
   }
   const appData = getEnvValue(env, "APPDATA");
   const userProfile = getEnvValue(env, "USERPROFILE");
-  const sidecarPath = appData ? join5(appData, "Antigravity", "bin", "agy-node.cmd") : null;
+  const sidecarPath = appData ? join6(appData, "Antigravity", "bin", "agy-node.cmd") : null;
   const nonAsciiTrigger = [home, userProfile, appData].some(hasNonAscii);
   let brokenAgyNodeTrigger = false;
   if (!nonAsciiTrigger && sidecarPath && existsSync5(sidecarPath)) {
@@ -1998,11 +2322,11 @@ function resolveWindowsNodeCommand({
   };
 }
 function readJson(path) {
-  return JSON.parse(readFileSync4(path, "utf8"));
+  return JSON.parse(readFileSync5(path, "utf8"));
 }
 function assertOwnedInstallDir(pluginDir) {
   if (!existsSync5(pluginDir)) return;
-  const manifestPath = join5(pluginDir, "plugin.json");
+  const manifestPath = join6(pluginDir, "plugin.json");
   if (existsSync5(manifestPath)) {
     const manifest = readJson(manifestPath);
     if (manifest?.name !== PLUGIN_NAME) {
@@ -2010,7 +2334,7 @@ function assertOwnedInstallDir(pluginDir) {
     }
     return;
   }
-  const installMetaPath = join5(pluginDir, INSTALL_MANIFEST_FILE);
+  const installMetaPath = join6(pluginDir, INSTALL_MANIFEST_FILE);
   if (existsSync5(installMetaPath)) {
     const meta = readJson(installMetaPath);
     if (meta?.name !== PLUGIN_NAME) {
@@ -2045,7 +2369,7 @@ function patchHooksConfigJson(rawText, nodeCommand) {
 }
 function installPlugin({
   source,
-  home = homedir2(),
+  home = homedir3(),
   targetDir,
   platform = process.platform,
   env = process.env,
@@ -2054,7 +2378,7 @@ function installPlugin({
   findNodeInPath
 } = {}) {
   const sourceDir = resolve2(source);
-  const srcManifestPath = join5(sourceDir, "plugin.json");
+  const srcManifestPath = join6(sourceDir, "plugin.json");
   if (!existsSync5(srcManifestPath)) {
     throw new Error(`\u6E90\u76EE\u5F55\u7F3A\u5C11 plugin.json\uFF1A${sourceDir}`);
   }
@@ -2064,7 +2388,7 @@ function installPlugin({
   }
   const version = String(srcManifest.version || "1.0.0");
   for (const rel of RUNTIME_FILES) {
-    if (!existsSync5(join5(sourceDir, rel))) {
+    if (!existsSync5(join6(sourceDir, rel))) {
       throw new Error(`\u7F3A\u5C11\u8FD0\u884C\u6587\u4EF6\uFF1A${rel}\uFF08\u8BF7\u5148\u8FD0\u884C npm run build \u6216\u4F7F\u7528\u5B8C\u6574 Release \u5305\uFF09`);
     }
   }
@@ -2079,9 +2403,9 @@ function installPlugin({
     ...findNodeInPath ? { findNodeInPath } : {}
   });
   const plannedWrites = RUNTIME_FILES.map((rel) => {
-    const src = join5(sourceDir, rel);
-    const dst = join5(pluginDir, rel);
-    let nextBytes = readFileSync4(src);
+    const src = join6(sourceDir, rel);
+    const dst = join6(pluginDir, rel);
+    let nextBytes = readFileSync5(src);
     if (rel === "mcp_config.json" && nodeRes.patched) {
       const mcpConfig = JSON.parse(nextBytes.toString("utf8"));
       if (mcpConfig?.mcpServers?.["usage-stats"]) {
@@ -2106,20 +2430,20 @@ function installPlugin({
   };
   mkdirSync2(pluginDir, { recursive: true });
   const backups = [];
-  const manifestDst = join5(pluginDir, INSTALL_MANIFEST_FILE);
+  const manifestDst = join6(pluginDir, INSTALL_MANIFEST_FILE);
   try {
     for (const item of plannedWrites) {
       const existed = existsSync5(item.dst);
-      const prevBytes = existed ? readFileSync4(item.dst) : null;
+      const prevBytes = existed ? readFileSync5(item.dst) : null;
       backups.push({ dst: item.dst, existed, prevBytes });
       atomicWriteFile(item.dst, item.nextBytes);
     }
     const manifestExisted = existsSync5(manifestDst);
-    const manifestPrevBytes = manifestExisted ? readFileSync4(manifestDst) : null;
+    const manifestPrevBytes = manifestExisted ? readFileSync5(manifestDst) : null;
     backups.push({ dst: manifestDst, existed: manifestExisted, prevBytes: manifestPrevBytes });
     atomicWriteJson(manifestDst, installManifest);
     for (const file of files) {
-      const actual = sha256(readFileSync4(join5(pluginDir, file.path)));
+      const actual = sha256(readFileSync5(join6(pluginDir, file.path)));
       if (actual !== file.sha256) {
         throw new Error(`\u5B89\u88C5\u540E\u6821\u9A8C\u5931\u8D25\uFF1A${file.path}`);
       }
@@ -2131,7 +2455,7 @@ function installPlugin({
         if (backup.existed && backup.prevBytes != null) {
           atomicWriteFile(backup.dst, backup.prevBytes);
         } else {
-          rmSync(backup.dst, { force: true });
+          rmSync2(backup.dst, { force: true });
         }
       } catch {
       }
@@ -2403,8 +2727,8 @@ function extractZipBuffer(zipBuffer, destDir) {
     return resolvedDest;
   }
   if (topDirs.size === 1) {
-    const candidate = join6(resolvedDest, [...topDirs][0]);
-    if (existsSync6(join6(candidate, "plugin.json"))) {
+    const candidate = join7(resolvedDest, [...topDirs][0]);
+    if (existsSync6(join7(candidate, "plugin.json"))) {
       return candidate;
     }
   }
@@ -2415,17 +2739,17 @@ function inspectInstallTarget(pluginDir) {
     return { canSelfUpdate: false, reason: "unmanaged-dir" };
   }
   const resolved = resolve3(pluginDir);
-  if (existsSync6(join6(resolved, ".git"))) {
+  if (existsSync6(join7(resolved, ".git"))) {
     return { canSelfUpdate: false, reason: "dev-repo" };
   }
   try {
-    const manifestPath = join6(resolved, "plugin.json");
-    const installMetaPath = join6(resolved, INSTALL_MANIFEST_FILE);
+    const manifestPath = join7(resolved, "plugin.json");
+    const installMetaPath = join7(resolved, INSTALL_MANIFEST_FILE);
     if (!existsSync6(manifestPath) || !existsSync6(installMetaPath)) {
       return { canSelfUpdate: false, reason: "unmanaged-dir" };
     }
-    const manifest = JSON.parse(readFileSync5(manifestPath, "utf8"));
-    const installMeta = JSON.parse(readFileSync5(installMetaPath, "utf8"));
+    const manifest = JSON.parse(readFileSync6(manifestPath, "utf8"));
+    const installMeta = JSON.parse(readFileSync6(installMetaPath, "utf8"));
     if (manifest?.name !== PLUGIN_NAME || installMeta?.name !== PLUGIN_NAME) {
       return { canSelfUpdate: false, reason: "unmanaged-dir" };
     }
@@ -2607,8 +2931,8 @@ async function defaultNativeDownloader({
   platform = process.platform,
   env = process.env
 } = {}) {
-  const tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-dl-"));
-  const outFile = join6(tempRoot, "payload.bin");
+  const tempRoot = mkdtempSync2(join7(tmpdir2(), "agy-usage-dl-"));
+  const outFile = join7(tempRoot, "payload.bin");
   const timeoutSec = Math.max(5, Math.ceil(timeoutMs / 1e3));
   const proxy = detectSystemProxy({ platform, env });
   const userAgent = headers["User-Agent"] || headers["user-agent"] || PLUGIN_NAME;
@@ -2648,7 +2972,7 @@ async function defaultNativeDownloader({
         timeout: timeoutMs + 5e3,
         windowsHide: true
       });
-      const buffer = readFileSync5(outFile);
+      const buffer = readFileSync6(outFile);
       if (buffer.length > maxBytes) {
         throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
       }
@@ -2688,7 +3012,7 @@ async function defaultNativeDownloader({
             AGY_DL_TIMEOUT_SEC: String(timeoutSec)
           }
         });
-        const buffer = readFileSync5(outFile);
+        const buffer = readFileSync6(outFile);
         if (buffer.length > maxBytes) {
           throw new Error("\u4E0B\u8F7D\u6587\u4EF6\u4F53\u79EF\u8D85\u8FC7\u5B89\u5168\u4E0A\u9650");
         }
@@ -2707,7 +3031,7 @@ async function defaultNativeDownloader({
     throw lastErr || new Error("\u539F\u751F\u4E0B\u8F7D\u901A\u9053\u4E0D\u53EF\u7528");
   } finally {
     try {
-      rmSync2(tempRoot, { recursive: true, force: true });
+      rmSync3(tempRoot, { recursive: true, force: true });
     } catch {
     }
   }
@@ -2782,7 +3106,7 @@ function createUpdateStore({
       throw fetchErr;
     }
   };
-  const cachePath = join6(dataDir, UPDATE_CACHE_FILE);
+  const cachePath = join7(dataDir, UPDATE_CACHE_FILE);
   let inFlightCheck = null;
   let inFlightApply = null;
   let isChecking = false;
@@ -2793,7 +3117,7 @@ function createUpdateStore({
   const readCache = () => {
     try {
       if (!existsSync6(cachePath)) return {};
-      const parsed = JSON.parse(readFileSync5(cachePath, "utf8"));
+      const parsed = JSON.parse(readFileSync6(cachePath, "utf8"));
       return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
@@ -3079,9 +3403,9 @@ function createUpdateStore({
         if (actualSha !== expectedSha) {
           throw new Error("\u66F4\u65B0\u5305 SHA-256 \u6821\u9A8C\u4E0D\u5339\u914D\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0");
         }
-        tempRoot = mkdtempSync(join6(tmpdir(), "agy-usage-update-"));
+        tempRoot = mkdtempSync2(join7(tmpdir2(), "agy-usage-update-"));
         const extractedRoot = extractZipBuffer(zipBuffer, tempRoot);
-        const extractedManifest = JSON.parse(readFileSync5(join6(extractedRoot, "plugin.json"), "utf8"));
+        const extractedManifest = JSON.parse(readFileSync6(join7(extractedRoot, "plugin.json"), "utf8"));
         if (extractedManifest?.name !== PLUGIN_NAME) {
           throw new Error("\u66F4\u65B0\u5305\u63D2\u4EF6\u540D\u79F0\u4E0D\u5339\u914D");
         }
@@ -3093,7 +3417,7 @@ function createUpdateStore({
           onBeforeWrite();
         }
         let activeInstallPlugin = installPlugin;
-        const extractedInstallerPath = join6(extractedRoot, "lib", "installer.mjs");
+        const extractedInstallerPath = join7(extractedRoot, "lib", "installer.mjs");
         if (existsSync6(extractedInstallerPath)) {
           try {
             const mod = await import(`${pathToFileURL(extractedInstallerPath).href}?t=${Date.now()}`);
@@ -3124,7 +3448,7 @@ function createUpdateStore({
         isUpdating = false;
         if (tempRoot) {
           try {
-            rmSync2(tempRoot, { recursive: true, force: true });
+            rmSync3(tempRoot, { recursive: true, force: true });
           } catch {
           }
         }
@@ -3146,7 +3470,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.2.5" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.3.0" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -3167,12 +3491,12 @@ function detectSystemLanguage(env = process.env) {
   return normalizeLocale(fallback) || "en";
 }
 function createHostLocaleStore(directory) {
-  const filePath = join7(directory, HOST_LOCALE_FILE);
+  const filePath = join8(directory, HOST_LOCALE_FILE);
   return {
     get() {
       try {
         if (!existsSync7(filePath)) return null;
-        const parsed = JSON.parse(readFileSync6(filePath, "utf8"));
+        const parsed = JSON.parse(readFileSync7(filePath, "utf8"));
         return normalizeLocale(parsed?.lang);
       } catch {
         return null;
@@ -3188,9 +3512,9 @@ function createHostLocaleStore(directory) {
 }
 function readPluginVersion(dir) {
   try {
-    const manifestPath = join7(dir, "plugin.json");
+    const manifestPath = join8(dir, "plugin.json");
     if (!existsSync7(manifestPath)) return FALLBACK_VERSION;
-    const parsed = JSON.parse(readFileSync6(manifestPath, "utf8"));
+    const parsed = JSON.parse(readFileSync7(manifestPath, "utf8"));
     const ver = typeof parsed?.version === "string" ? parsed.version.trim() : "";
     return ver || FALLBACK_VERSION;
   } catch {
@@ -3200,7 +3524,7 @@ function readPluginVersion(dir) {
 function serializeInlineJson(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
-var delay = (ms) => new Promise((res) => {
+var delay2 = (ms) => new Promise((res) => {
   const timer = setTimeout(res, ms);
   timer.unref?.();
 });
@@ -3217,6 +3541,8 @@ function createServerCore({
   const prefsStore = createPreferencesStore(dataDir);
   const pricingStore = createPricingStore(dataDir);
   const fxStore = createExchangeRateStore(dataDir);
+  const quotaReader = createQuotaReader(offline ? () => null : fetchDesktopQuota);
+  const announcementReader = createQuotaAnnouncementReader();
   const localeStore = createHostLocaleStore(dataDir);
   const updateStore = createUpdateStore({
     dataDir,
@@ -3249,14 +3575,14 @@ function createServerCore({
     }
     let stamp = "";
     try {
-      const st = statSync3(htmlPath);
+      const st = statSync4(htmlPath);
       stamp = `${st.mtimeMs}:${st.size}`;
     } catch {
     }
     if (cachedHtmlTemplate && cachedHtmlTemplate.path === htmlPath && cachedHtmlTemplate.stamp === stamp) {
       return cachedHtmlTemplate.text;
     }
-    const text = readFileSync6(htmlPath, "utf8");
+    const text = readFileSync7(htmlPath, "utf8");
     cachedHtmlTemplate = { path: htmlPath, stamp, text };
     return text;
   }
@@ -3294,7 +3620,7 @@ function createServerCore({
     }
     if (!offline) {
       if (input.force === true) {
-        await Promise.race([pricingStore.refreshSafe({ force: true }), delay(4e3)]);
+        await Promise.race([pricingStore.refreshSafe({ force: true }), delay2(4e3)]);
       } else if (!bootPricingPromise && pricingStore.isStale()) {
         void pricingStore.refreshSafe({ force: false });
       }
@@ -3312,13 +3638,23 @@ function createServerCore({
     if (!offline && updateStore.isStale()) {
       void updateStore.checkSafe({ force: false });
     }
+    const isQuota = (input.range ?? prefsStore.get().range) === "weeklyQuota";
+    let quotaSnapshot;
+    if (isQuota) {
+      const [desktop, announcements] = await Promise.all([
+        quotaReader.get({ refresh: !isApp || input.force || input.refreshQuota }),
+        offline ? [] : announcementReader.get({ refresh: input.force === true })
+      ]);
+      quotaSnapshot = { ...desktop, announcements };
+    }
     const payload = buildOverviewPayload({
       appDataDir,
       dataDir,
       pricingStore,
       fxStore,
       prefsStore,
-      query: input
+      quotaSnapshot,
+      query: isQuota ? { ...input, range: "weeklyQuota" } : input
     });
     payload.update = updateStore.getState();
     return {

@@ -91,7 +91,9 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
   const root = mkdtempSync(join(tmpdir(), 'agy-usage-mcp-test-'));
   const appDataDir = join(root, 'antigravity');
   const dataDir = join(root, 'plugin-data');
-  createSyntheticAppData(appDataDir);
+  const fixtureNow = Date.now();
+  createSyntheticAppData(appDataDir, fixtureNow);
+  const countToday = range => [120, 60, 30].filter(minutes => fixtureNow - minutes * 60000 >= range.start).length;
 
   const child = spawn(process.execPath, [serverPath, '--offline', `--data-dir=${dataDir}`, `--app-data-dir=${appDataDir}`], {
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -153,18 +155,27 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
     assert.ok(html.includes('visibilitychange'), 'HTML should include visibilitychange auto-refresh listener');
     assert.ok(html.includes('IntersectionObserver'), 'HTML should include IntersectionObserver visibility detection');
     assert.ok(html.includes('ResizeObserver'), 'HTML should include ResizeObserver viewport detection');
+    assert.ok(html.includes('<span id="us-range-label">今天</span>'), 'initial range label should be 今天');
+    assert.deepEqual([...html.matchAll(/\{value:"([\w]+)",label:/g)].map(([, value]) => value), [
+      'today', 'weeklyQuota', '24h', 'yesterday', 'week', '7d', 'month', '30d', 'all', 'custom'
+    ], 'bundled menu should show ranges in the requested order');
     const bootstrapMatch = html.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/);
     assert.ok(bootstrapMatch, 'HTML should inline initial bootstrap JSON');
     const bootstrap = JSON.parse(bootstrapMatch[1]);
-    assert.equal(bootstrap?.summary?.totalRequests, 3);
+    assert.equal(bootstrap.prefs.range, 'today');
+    assert.equal(bootstrap.range.preset, 'today');
+    assert.equal(bootstrap.range.start, new Date(bootstrap.range.end).setHours(0, 0, 0, 0));
+    assert.equal(bootstrap.summary.totalRequests, countToday(bootstrap.range));
     assert.ok(Number.isFinite(bootstrap?.updatedAtMs) && bootstrap.updatedAtMs > 0);
 
     // 3. Call open_usage_overview with empty args (entrypoint launch contract)
     const openCall = await rpc.request('tools/call', { name: 'open_usage_overview', arguments: {} });
     assert.ok(openCall.content?.[0]?.text?.includes('用量统计概览'));
-    assert.equal(openCall.structuredContent?.summary?.totalRequests, 3);
+    const opened = openCall.structuredContent;
+    assert.equal(opened.range.preset, 'today');
+    assert.equal(opened.summary.totalRequests, countToday(opened.range));
     assert.equal(openCall.structuredContent?.heatmap?.totalCells, 371);
-    assert.equal(openCall.structuredContent?.projects?.items?.[0]?.name, 'project-alpha');
+    if (opened.summary.totalRequests > 0) assert.equal(opened.projects.items[0]?.name, 'project-alpha');
     assert.ok((openCall.structuredContent?.pricing?.rateCount || 0) > 0, 'pricing.rateCount should be populated');
 
     // 3b. Append a new request to conv-alpha.db and verify non-force query_usage_overview sees it immediately
@@ -210,6 +221,21 @@ test('built MCP server exposes entrypoints, self-contained HTML resource, and ap
       tokenUnit: 'zh',
       pricingMode: 'promo'
     });
+
+    // An unavailable quota must not change the selected range or show zero usage.
+    const quotaCall = await rpc.request('tools/call', {
+      name: 'query_usage_overview',
+      arguments: { range: 'weeklyQuota', refreshQuota: true, persist: true }
+    });
+    assert.equal(quotaCall.structuredContent?.prefs?.range, 'weeklyQuota');
+    assert.equal(quotaCall.structuredContent?.quota?.status, 'unavailable');
+    assert.equal(quotaCall.structuredContent?.summary, null);
+    assert.match(quotaCall.content[0].text, /暂无法获取 Gemini 周额度周期/);
+    const quotaHtml = (await rpc.request('resources/read', { uri: uiRes.uri })).contents[0].text;
+    const quotaBoot = JSON.parse(quotaHtml.match(/window\.__US_BOOTSTRAP__=(\{[\s\S]*?\});<\/script>/)[1]);
+    assert.equal(quotaBoot.prefs.range, 'weeklyQuota');
+    assert.equal(quotaBoot.quota.status, 'loading');
+    assert.equal(quotaBoot.summary, null);
 
     assert.equal(stderr.trim(), '', `unexpected stderr: ${stderr}`);
   } finally {

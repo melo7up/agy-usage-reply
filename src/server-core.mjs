@@ -2,10 +2,13 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { usageDashboard } from '../lib/analytics.mjs';
 import { atomicWriteJson } from '../lib/atomic-fs.mjs';
+import { fetchDesktopQuota } from '../lib/desktop-quota.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { createPreferencesStore } from '../lib/preferences.mjs';
 import { createExchangeRateStore, createPricingStore } from '../lib/pricing.mjs';
+import { createQuotaAnnouncementReader } from '../lib/quota-announcements.mjs';
 import { createUpdateStore } from '../lib/updater.mjs';
+import { createQuotaReader } from '../lib/weekly-quota.mjs';
 
 const HOST_LOCALE_FILE = 'host-locale.json';
 const FALLBACK_VERSION = typeof __AGY_PLUGIN_VERSION__ !== 'undefined' ? __AGY_PLUGIN_VERSION__ : '1.0.0';
@@ -92,6 +95,8 @@ export function createServerCore({
   const prefsStore = createPreferencesStore(dataDir);
   const pricingStore = createPricingStore(dataDir);
   const fxStore = createExchangeRateStore(dataDir);
+  const quotaReader = createQuotaReader(offline ? () => null : fetchDesktopQuota);
+  const announcementReader = createQuotaAnnouncementReader();
   const localeStore = createHostLocaleStore(dataDir);
   const updateStore = createUpdateStore({
     dataDir,
@@ -188,13 +193,23 @@ export function createServerCore({
     if (!offline && updateStore.isStale()) {
       void updateStore.checkSafe({ force: false });
     }
+    const isQuota = (input.range ?? prefsStore.get().range) === 'weeklyQuota';
+    let quotaSnapshot;
+    if (isQuota) {
+      const [desktop, announcements] = await Promise.all([
+        quotaReader.get({ refresh: !isApp || input.force || input.refreshQuota }),
+        offline ? [] : announcementReader.get({ refresh: input.force === true })
+      ]);
+      quotaSnapshot = { ...desktop, announcements };
+    }
     const payload = buildOverviewPayload({
       appDataDir,
       dataDir,
       pricingStore,
       fxStore,
       prefsStore,
-      query: input
+      quotaSnapshot,
+      query: isQuota ? { ...input, range: 'weeklyQuota' } : input
     });
     payload.update = updateStore.getState();
     return {

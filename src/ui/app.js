@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps/app-with-deps';
+import { DEFAULT_RANGE } from '../../lib/dashboard.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const AUTO_POLL_INTERVAL_MS = 30000;
@@ -24,11 +25,12 @@ const uiState = {
 };
 
 const RANGE_OPTIONS = [
-  { value: '7d', label: '最近 7 天' },
   { value: 'today', label: '今天' },
+  { value: 'weeklyQuota', label: '本轮额度内' },
   { value: '24h', label: '最近 24 小时' },
   { value: 'yesterday', label: '昨天' },
   { value: 'week', label: '本周' },
+  { value: '7d', label: '最近 7 天' },
   { value: 'month', label: '本月' },
   { value: '30d', label: '最近 30 天' },
   { value: 'all', label: '全部时间' },
@@ -111,7 +113,7 @@ function formatFullDateTime(ms) {
 }
 
 function prefs() {
-  return uiState.payload?.prefs || { range: '7d', currency: 'USD', tokenUnit: 'compact', pricingMode: 'standard' };
+  return uiState.payload?.prefs || { range: DEFAULT_RANGE, currency: 'USD', tokenUnit: 'compact', pricingMode: 'standard' };
 }
 
 function fxRate() {
@@ -657,9 +659,9 @@ function selectRange(next) {
     dateEndEl.value = uiState.customEnd;
     customDatesEl.hidden = false;
     void queryServer({ range: 'custom', start: uiState.customStart, end: uiState.customEnd, persist: false });
-  } else if (next !== prefs().range || !customDatesEl.hidden) {
+  } else if (next === 'weeklyQuota' || next !== prefs().range || !customDatesEl.hidden) {
     customDatesEl.hidden = true;
-    void queryServer({ range: next, persist: true });
+    void queryServer({ range: next, persist: true, ...(next === 'weeklyQuota' && { refreshQuota: true }) });
   }
 }
 
@@ -723,7 +725,8 @@ function syncControls() {
   if (uiState.payload?.range) {
     const r = uiState.payload.range;
     const pr = uiState.payload.pricing;
-    rangeSummaryEl.textContent = r.preset === 'all' ? '全部时间' : `${r.startDate} - ${r.endDate}`;
+    rangeSummaryEl.textContent = r.preset === 'weeklyQuota' ? '按 Gemini 周额度统计'
+      : r.preset === 'all' ? '全部时间' : `${r.startDate} - ${r.endDate}`;
     const cnyNote = p.currency === 'CNY' ? ` · 汇率 ${fxRate().toFixed(2)}` : '';
     const priceNote = pr?.status === 'live'
       ? ` · 实时价表 (${pr.rateCount || 0} 模型)`
@@ -737,14 +740,31 @@ function syncControls() {
 
   if (updatedAtEl) {
     const updatedAtMs = Number(uiState.payload?.updatedAtMs);
-    if (Number.isFinite(updatedAtMs) && updatedAtMs > 0) {
+    if (Number.isFinite(updatedAtMs) && updatedAtMs > 0 && uiState.payload?.summary) {
       updatedAtEl.textContent = `统计于 ${formatClockTime(updatedAtMs)}`;
       updatedAtEl.setAttribute('data-tip', `数据统计时间：${formatFullDateTime(updatedAtMs)}\n页面可见时每 30 秒自动增量刷新，点击「刷新」可强制全量重扫并同步价表`);
     } else {
-      updatedAtEl.textContent = '正在加载…';
+      updatedAtEl.textContent = uiState.payload?.quota?.status === 'unavailable' ? '' : '正在加载…';
       updatedAtEl.removeAttribute('data-tip');
     }
   }
+}
+
+function renderQuotaNote(quota) {
+  if (quota.status !== 'ready') {
+    return el('div', { className: 'us-quota-note us-card', role: 'status' }, quota.status === 'loading'
+      ? '正在获取 Gemini 周额度周期…' : '暂无法获取 Gemini 周额度周期。页面会自动重试，也可以点击「刷新」。');
+  }
+  return el('div', { className: 'us-quota-note us-card' }, [
+    el('div', { className: 'us-muted' }, quota.announcement
+      ? '仅统计本机 Gemini 用量 · 起点按官方补额公告时间估算，非账号实际到账时间'
+      : quota.announcementUnavailable
+        ? '暂无法查询补额公告 · 起点按常规周周期推算'
+        : '仅统计本机 Gemini 用量 · 起点按下次周重置时间推算'),
+    el('div', {}, [
+      el('strong', {}, 'Gemini'), `：${formatFullDateTime(quota.startMs)} 起 · 下次周重置 ${formatFullDateTime(quota.resetMs)}`
+    ])
+  ]);
 }
 
 function render() {
@@ -754,7 +774,13 @@ function render() {
     return;
   }
   const p = uiState.payload;
+  const quotaNote = p.quota ? [renderQuotaNote(p.quota)] : [];
+  if (!p.summary) {
+    contentEl.replaceChildren(...quotaNote);
+    return;
+  }
   contentEl.replaceChildren(
+    ...quotaNote,
     renderMetrics(p),
     renderHeatmap(p),
     renderHealth(p),
@@ -1057,9 +1083,13 @@ async function applyPluginUpdate() {
   }
 }
 
+function isOverviewPayload(data) {
+  return Boolean(data?.summary || (data?.prefs?.range === 'weeklyQuota' && data.quota));
+}
+
 function applyPayload(result) {
   const data = result?.structuredContent || result;
-  if (data && data.summary) {
+  if (isOverviewPayload(data)) {
     uiState.payload = data;
     uiState.receivedInitial = true;
     if (data.update && typeof data.update === 'object' && !uiState.updateBusy) {
@@ -1140,7 +1170,7 @@ function syncVisibility() {
   if (nowVisible) {
     startPolling();
     if (!prevVisible) {
-      void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
+      void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS, refreshQuota: true });
       if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {
         void checkPluginUpdate({ force: false, maxAgeMs: 300000, silent: true });
       }
@@ -1150,15 +1180,16 @@ function syncVisibility() {
   }
 }
 
-function triggerAutoRefresh({ ignoreCooldown = false, cooldownMs = AUTO_REFRESH_COOLDOWN_MS } = {}) {
+function triggerAutoRefresh({ ignoreCooldown = false, cooldownMs = AUTO_REFRESH_COOLDOWN_MS, refreshQuota = false } = {}) {
   if (!uiState.receivedInitial) return;
   if (!appConnected) {
     pendingAutoRefresh = true;
     return;
   }
   if (interactiveInFlightCount > 0 || silentInFlightCount > 0) return;
-  if (!ignoreCooldown && Date.now() - lastRefreshedAt < cooldownMs) return;
-  return queryServer(buildCurrentQueryArgs(), { silent: true });
+  const forceQuota = refreshQuota && prefs().range === 'weeklyQuota';
+  if (!forceQuota && !ignoreCooldown && Date.now() - lastRefreshedAt < cooldownMs) return;
+  return queryServer(buildCurrentQueryArgs(forceQuota ? { refreshQuota: true } : {}), { silent: true });
 }
 
 function resolveHostLang(locale) {
@@ -1256,17 +1287,17 @@ function isSameViewPayload(a, b) {
 
 app.ontoolresult = result => {
   const data = result?.structuredContent || result;
-  if (!data || !data.summary) return;
+  if (!isOverviewPayload(data)) return;
   const incomingUpdatedAt = Number(data.updatedAtMs);
   const currentUpdatedAt = Number(uiState.payload?.updatedAtMs);
   const isStaleReplay = uiState.payload &&
     isSameViewPayload(uiState.payload, data) &&
-    Number.isFinite(incomingUpdatedAt) &&
-    Number.isFinite(currentUpdatedAt) &&
-    incomingUpdatedAt < currentUpdatedAt;
+    (data.quota
+      ? Number(data.quota.checkedAtMs) < Number(uiState.payload.quota?.checkedAtMs)
+      : Number.isFinite(incomingUpdatedAt) && Number.isFinite(currentUpdatedAt) && incomingUpdatedAt < currentUpdatedAt);
 
-  requestSeq++;
   if (!isStaleReplay) {
+    requestSeq++;
     applyPayload(data);
   }
   if (interactiveInFlightCount === 0) {
@@ -1432,7 +1463,7 @@ if (typeof IntersectionObserver === 'function') {
 }
 
 const bootstrap = window.__US_BOOTSTRAP__;
-if (bootstrap && bootstrap.summary) {
+if (isOverviewPayload(bootstrap)) {
   uiState.payload = bootstrap;
   uiState.receivedInitial = true;
   if (bootstrap.update && typeof bootstrap.update === 'object') {
@@ -1461,7 +1492,9 @@ renderUpdateUi();
     startPolling();
     if (pendingAutoRefresh) {
       pendingAutoRefresh = false;
-      void triggerAutoRefresh({ ignoreCooldown: true });
+      void triggerAutoRefresh({ ignoreCooldown: true, refreshQuota: true });
+    } else if (uiState.receivedInitial && prefs().range === 'weeklyQuota') {
+      void triggerAutoRefresh({ refreshQuota: true });
     } else if (uiState.receivedInitial && Date.now() - lastRefreshedAt >= STALE_TOOL_RESULT_MS) {
       void triggerAutoRefresh({ ignoreCooldown: true });
     }

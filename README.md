@@ -23,7 +23,8 @@
 ### 1. Usage 用量概览（MCP App）
 在 Antigravity 左侧栏和右侧辅助栏 `+` 菜单提供 **Usage** 入口，只读解析本机桌面端 `~/.gemini/antigravity/conversations/*.db`（Windows 为 `%USERPROFILE%\.gemini\antigravity\conversations\*.db`）：
 
-- **时间范围筛选**：最近 7 天（默认）、今天、最近 24 小时、昨天、本周、本月、最近 30 天、全部时间、自定义日期范围。
+- **时间范围筛选**：今天（默认）、本轮额度内、最近 24 小时、昨天、本周、最近 7 天、本月、最近 30 天、全部时间、自定义日期范围。
+- **本轮额度内（macOS 桌面版）**：打开该视图自动查询 Gemini 周额度，无需额外安装 CLI 或输入日期。只统计本机 Gemini 用量，不计 Claude／GPT，也不是官方扣额账单。起点通常按下次周重置时间倒推 7 天；如果本周内有已确认的全员 Gemini 补额，改用最新的公告发布时间估算起点（不是账号实际到账时间），下次周重置时间不变。公告数据来自 [Antigravity Resets](https://antigravityreset.online/timeline/)（CC BY 4.0），不发送账号信息或用量记录；公告源不可用时按常规周周期计算。无法读取周额度时明确提示，不退回「最近 7 天」。
 - **显示选项（服务端持久化）**：
   - 币种切换：`USD` / `CNY`（自动缓存并刷新汇率，离线回退 `6.7`）
   - 计数单位：`K/M` / `万/亿`
@@ -107,7 +108,7 @@ npm test
 
 ## 与 agy-powertools 的差异说明
 
-- 默认时间范围为 **最近 7 天**（不读取客户端内存中的实时周限额重置时间）。
+- 未保存偏好时默认显示 **今天**；可在 macOS 桌面端选用 **本轮额度内**，不读取客户端内存或开启调试端口。
 - 不合并读取 `~/.gemini/antigravity-cli` 的 CLI 用量数据。
 - 进度反馈通过 `rules/AGENTS.md` 引导使用原生 `update_focus` 状态栏，不在正文输出中间汇报；如需 Codex 风格的正文实时阶段汇报并在完成后自动折叠，请直接使用完整版 `agy-powertools`。
 

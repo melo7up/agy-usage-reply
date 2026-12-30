@@ -108,7 +108,7 @@ const tokenUnitSchema = z.enum(TOKEN_UNITS).optional();
 const pricingModeSchema = z.enum(PRICING_MODES).optional();
 
 const overviewInputSchema = {
-  range: rangeSchema.describe('时间范围：7d / today / 24h / yesterday / week / month / 30d / all / custom'),
+  range: rangeSchema.describe('时间范围：7d / weeklyQuota（Gemini 本轮周额度） / today / 24h / yesterday / week / month / 30d / all / custom'),
   start: z.string().optional().describe('自定义开始日期（YYYY-MM-DD）'),
   end: z.string().optional().describe('自定义结束日期（YYYY-MM-DD）'),
   currency: currencySchema.describe('显示币种：USD 或 CNY'),
@@ -120,6 +120,7 @@ const overviewInputSchema = {
 const appQueryInputSchema = {
   ...overviewInputSchema,
   persist: z.boolean().optional().describe('是否保存当前偏好设置'),
+  refreshQuota: z.boolean().optional().describe('进入本轮额度视图时重新获取 Gemini 周额度周期'),
   refreshFx: z.boolean().optional().describe('是否强制刷新美元兑人民币汇率')
 };
 
