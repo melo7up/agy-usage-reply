@@ -120,7 +120,8 @@ const overviewInputSchema = {
 const appQueryInputSchema = {
   ...overviewInputSchema,
   persist: z.boolean().optional().describe('是否保存当前偏好设置'),
-  refreshQuota: z.boolean().optional().describe('进入本轮额度视图时重新获取 Gemini 周额度周期'),
+  refreshQuota: z.boolean().optional().describe('请求刷新 Gemini 周额度周期'),
+  waitForQuota: z.boolean().optional().describe('等待已启动的周额度和公告查询完成'),
   refreshFx: z.boolean().optional().describe('是否强制刷新美元兑人民币汇率')
 };
 

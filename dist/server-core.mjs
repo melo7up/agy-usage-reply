@@ -1200,11 +1200,14 @@ function parseGeminiWeeklyQuota(payload) {
   const [resetMs] = resets;
   return resets.size === 1 && Number.isFinite(resetMs) ? { resetMs, separateArgon } : null;
 }
+function isCurrentWeek(resetMs, now) {
+  return Number.isFinite(resetMs) && resetMs > now && resetMs - WEEK_MS <= now;
+}
 function weeklyQuotaRange(snapshot, now, requests = []) {
   const resetMs = snapshot?.schedule?.resetMs;
   const weekStartMs = resetMs - WEEK_MS;
   const checkedAtMs = snapshot?.checkedAtMs ?? null;
-  if (!Number.isFinite(resetMs) || resetMs <= now || weekStartMs > now) {
+  if (!isCurrentWeek(resetMs, now)) {
     return { quota: { status: snapshot ? "unavailable" : "loading", checkedAtMs }, requests: [], start: null };
   }
   let announcement;
@@ -1228,22 +1231,30 @@ function weeklyQuotaRange(snapshot, now, requests = []) {
 function createQuotaReader(load, now = Date.now) {
   let snapshot;
   let pending;
+  function get({ refresh = false, force = false } = {}) {
+    if (pending) return pending;
+    const time = now();
+    const age = time - (snapshot?.checkedAtMs ?? -Infinity);
+    const resetMs = snapshot?.schedule?.resetMs;
+    const crossedReset = resetMs > snapshot?.checkedAtMs && resetMs <= time;
+    const maxAge = refresh ? 3e3 : snapshot?.schedule ? 12e4 : 3e4;
+    if (!force && !crossedReset && age >= 0 && age < maxAge) return Promise.resolve(snapshot);
+    pending = Promise.resolve().then(load).catch(() => null).then((schedule) => {
+      snapshot = { checkedAtMs: now(), schedule };
+      return snapshot;
+    }).finally(() => {
+      pending = null;
+    });
+    return pending;
+  }
   return {
-    get({ refresh = false } = {}) {
-      if (pending) return pending;
-      const time = now();
-      const age = time - (snapshot?.checkedAtMs ?? -Infinity);
-      const resetMs = snapshot?.schedule?.resetMs;
-      const crossedReset = resetMs > snapshot?.checkedAtMs && resetMs <= time;
-      const maxAge = refresh ? 3e3 : snapshot?.schedule ? 12e4 : 3e4;
-      if (!crossedReset && age >= 0 && age < maxAge) return Promise.resolve(snapshot);
-      pending = Promise.resolve().then(load).catch(() => null).then((schedule) => {
-        snapshot = { checkedAtMs: now(), schedule };
-        return snapshot;
-      }).finally(() => {
-        pending = null;
-      });
-      return pending;
+    get,
+    preview() {
+      void get();
+      return {
+        snapshot: pending && !isCurrentWeek(snapshot?.schedule?.resetMs, now()) ? void 0 : snapshot,
+        refreshing: Boolean(pending)
+      };
     }
   };
 }
@@ -2171,23 +2182,28 @@ async function fetchAnnouncements(fetcher) {
   return parseAnnouncements(JSON.parse(Buffer.concat(chunks).toString("utf8")));
 }
 function createQuotaAnnouncementReader({ fetcher = globalThis.fetch, now = Date.now } = {}) {
-  let events = null;
+  let events;
   let checkedAt = -Infinity;
   let pending;
+  function get({ force = false } = {}) {
+    if (pending) return pending;
+    const age = now() - checkedAt;
+    const maxAge = events === null ? 3e4 : 3e5;
+    if (!force && age >= 0 && age < maxAge) return Promise.resolve(events);
+    pending = fetchAnnouncements(fetcher).catch(() => null).then((value) => {
+      checkedAt = now();
+      events = value;
+      return events;
+    }).finally(() => {
+      pending = null;
+    });
+    return pending;
+  }
   return {
-    get({ refresh = false } = {}) {
-      if (pending) return pending;
-      const age = now() - checkedAt;
-      const maxAge = refresh ? 3e3 : events === null ? 3e4 : 3e5;
-      if (age >= 0 && age < maxAge) return Promise.resolve(events);
-      pending = fetchAnnouncements(fetcher).catch(() => null).then((value) => {
-        checkedAt = now();
-        events = value;
-        return events;
-      }).finally(() => {
-        pending = null;
-      });
-      return pending;
+    get,
+    preview() {
+      void get();
+      return { events, refreshing: Boolean(pending) };
     }
   };
 }
@@ -3514,7 +3530,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.4.0" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.4.1" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -3579,13 +3595,14 @@ function createServerCore({
   htmlPath,
   releaseApiUrl = "",
   offline = false,
-  skipBootNetwork = false
+  skipBootNetwork = false,
+  loadDesktopQuota = fetchDesktopQuota
 } = {}) {
   const version = readPluginVersion(pluginDir);
   const prefsStore = createPreferencesStore(dataDir);
   const pricingStore = createPricingStore(dataDir);
   const fxStore = createExchangeRateStore(dataDir);
-  const quotaReader = createQuotaReader(offline ? () => null : fetchDesktopQuota);
+  const quotaReader = createQuotaReader(offline ? () => null : loadDesktopQuota);
   const announcementReader = createQuotaAnnouncementReader();
   const localeStore = createHostLocaleStore(dataDir);
   const updateStore = createUpdateStore({
@@ -3684,12 +3701,20 @@ function createServerCore({
     }
     const isQuota = (input.range ?? prefsStore.get().range) === "weeklyQuota";
     let quotaSnapshot;
+    let quotaRefreshing = false;
     if (isQuota) {
-      const [desktop, announcements] = await Promise.all([
-        quotaReader.get({ refresh: !isApp || input.force || input.refreshQuota }),
-        offline ? [] : announcementReader.get({ refresh: input.force === true })
-      ]);
-      quotaSnapshot = { ...desktop, announcements };
+      if (!isApp || offline || input.force || input.refreshQuota || input.waitForQuota) {
+        const [desktop, announcements] = await Promise.all([
+          quotaReader.get({ refresh: !isApp || input.refreshQuota, force: input.force === true }),
+          offline ? [] : announcementReader.get({ force: input.force === true })
+        ]);
+        quotaSnapshot = { ...desktop, announcements };
+      } else {
+        const desktop = quotaReader.preview();
+        const announcements = announcementReader.preview();
+        quotaSnapshot = desktop.snapshot && { ...desktop.snapshot, announcements: announcements.events };
+        quotaRefreshing = desktop.refreshing || announcements.refreshing;
+      }
     }
     const payload = buildOverviewPayload({
       appDataDir,
@@ -3700,6 +3725,7 @@ function createServerCore({
       quotaSnapshot,
       query: isQuota ? { ...input, range: "weeklyQuota" } : input
     });
+    if (quotaRefreshing) payload.quotaRefreshing = true;
     payload.update = updateStore.getState();
     return {
       content: [{ type: "text", text: formatOverviewTextSummary(payload) }],

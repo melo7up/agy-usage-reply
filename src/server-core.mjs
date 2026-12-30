@@ -89,13 +89,14 @@ export function createServerCore({
   htmlPath,
   releaseApiUrl = '',
   offline = false,
-  skipBootNetwork = false
+  skipBootNetwork = false,
+  loadDesktopQuota = fetchDesktopQuota
 } = {}) {
   const version = readPluginVersion(pluginDir);
   const prefsStore = createPreferencesStore(dataDir);
   const pricingStore = createPricingStore(dataDir);
   const fxStore = createExchangeRateStore(dataDir);
-  const quotaReader = createQuotaReader(offline ? () => null : fetchDesktopQuota);
+  const quotaReader = createQuotaReader(offline ? () => null : loadDesktopQuota);
   const announcementReader = createQuotaAnnouncementReader();
   const localeStore = createHostLocaleStore(dataDir);
   const updateStore = createUpdateStore({
@@ -195,12 +196,21 @@ export function createServerCore({
     }
     const isQuota = (input.range ?? prefsStore.get().range) === 'weeklyQuota';
     let quotaSnapshot;
+    let quotaRefreshing = false;
     if (isQuota) {
-      const [desktop, announcements] = await Promise.all([
-        quotaReader.get({ refresh: !isApp || input.force || input.refreshQuota }),
-        offline ? [] : announcementReader.get({ refresh: input.force === true })
-      ]);
-      quotaSnapshot = { ...desktop, announcements };
+      if (!isApp || offline || input.force || input.refreshQuota || input.waitForQuota) {
+        const [desktop, announcements] = await Promise.all([
+          quotaReader.get({ refresh: !isApp || input.refreshQuota, force: input.force === true }),
+          offline ? [] : announcementReader.get({ force: input.force === true })
+        ]);
+        quotaSnapshot = { ...desktop, announcements };
+      } else {
+        // The range response should not wait for network or the desktop engine.
+        const desktop = quotaReader.preview();
+        const announcements = announcementReader.preview();
+        quotaSnapshot = desktop.snapshot && { ...desktop.snapshot, announcements: announcements.events };
+        quotaRefreshing = desktop.refreshing || announcements.refreshing;
+      }
     }
     const payload = buildOverviewPayload({
       appDataDir,
@@ -211,6 +221,7 @@ export function createServerCore({
       quotaSnapshot,
       query: isQuota ? { ...input, range: 'weeklyQuota' } : input
     });
+    if (quotaRefreshing) payload.quotaRefreshing = true;
     payload.update = updateStore.getState();
     return {
       content: [{ type: 'text', text: formatOverviewTextSummary(payload) }],

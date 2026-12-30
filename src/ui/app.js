@@ -661,9 +661,9 @@ function selectRange(next) {
     dateEndEl.value = uiState.customEnd;
     customDatesEl.hidden = false;
     void queryServer({ range: 'custom', start: uiState.customStart, end: uiState.customEnd, persist: false });
-  } else if (next === 'weeklyQuota' || next !== prefs().range || !customDatesEl.hidden) {
+  } else if (next === 'weeklyQuota' || next !== prefs().range || !customDatesEl.hidden || interactiveInFlightCount > 0) {
     customDatesEl.hidden = true;
-    void queryServer({ range: next, persist: true, ...(next === 'weeklyQuota' && { refreshQuota: true }) });
+    void queryServer({ range: next, persist: true });
   }
 }
 
@@ -1175,7 +1175,7 @@ function syncVisibility() {
   if (nowVisible) {
     startPolling();
     if (!prevVisible) {
-      void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS, refreshQuota: true });
+      void triggerAutoRefresh({ cooldownMs: AUTO_REFRESH_COOLDOWN_MS });
       if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {
         void checkPluginUpdate({ force: false, maxAgeMs: 300000, silent: true });
       }
@@ -1185,16 +1185,15 @@ function syncVisibility() {
   }
 }
 
-function triggerAutoRefresh({ ignoreCooldown = false, cooldownMs = AUTO_REFRESH_COOLDOWN_MS, refreshQuota = false } = {}) {
+function triggerAutoRefresh({ ignoreCooldown = false, cooldownMs = AUTO_REFRESH_COOLDOWN_MS } = {}) {
   if (!uiState.receivedInitial) return;
   if (!appConnected) {
     pendingAutoRefresh = true;
     return;
   }
   if (interactiveInFlightCount > 0 || silentInFlightCount > 0) return;
-  const forceQuota = refreshQuota && prefs().range === 'weeklyQuota';
-  if (!forceQuota && !ignoreCooldown && Date.now() - lastRefreshedAt < cooldownMs) return;
-  return queryServer(buildCurrentQueryArgs(forceQuota ? { refreshQuota: true } : {}), { silent: true });
+  if (!ignoreCooldown && Date.now() - lastRefreshedAt < cooldownMs) return;
+  return queryServer(buildCurrentQueryArgs(), { silent: true });
 }
 
 function resolveHostLang(locale) {
@@ -1230,6 +1229,7 @@ function syncHostLocale(rawLocale) {
 
 async function queryServer(args = {}, { silent = false } = {}) {
   const seq = ++requestSeq;
+  let waitForQuota = false;
   if (silent) {
     silentInFlightCount++;
   } else {
@@ -1249,8 +1249,10 @@ async function queryServer(args = {}, { silent = false } = {}) {
       }
       return;
     }
-    if (applyPayload(result)) {
+    const data = applyPayload(result);
+    if (data) {
       lastRefreshedAt = Date.now();
+      waitForQuota = Boolean(data.quotaRefreshing && !args.waitForQuota);
     }
   } catch (err) {
     if (seq !== requestSeq) return;
@@ -1266,6 +1268,9 @@ async function queryServer(args = {}, { silent = false } = {}) {
         setLoading(false);
       }
     }
+  }
+  if (waitForQuota && seq === requestSeq) {
+    void queryServer({ ...args, range: 'weeklyQuota', persist: false, waitForQuota: true }, { silent: true });
   }
 }
 
@@ -1497,10 +1502,8 @@ renderUpdateUi();
     startPolling();
     if (pendingAutoRefresh) {
       pendingAutoRefresh = false;
-      void triggerAutoRefresh({ ignoreCooldown: true, refreshQuota: true });
-    } else if (uiState.receivedInitial && prefs().range === 'weeklyQuota') {
-      void triggerAutoRefresh({ refreshQuota: true });
-    } else if (uiState.receivedInitial && Date.now() - lastRefreshedAt >= STALE_TOOL_RESULT_MS) {
+      void triggerAutoRefresh({ ignoreCooldown: true });
+    } else if (uiState.receivedInitial && (prefs().range === 'weeklyQuota' || Date.now() - lastRefreshedAt >= STALE_TOOL_RESULT_MS)) {
       void triggerAutoRefresh({ ignoreCooldown: true });
     }
     if (uiState.update?.status !== 'offline' && !uiState.update?.requiresRestart && !uiState.hotReloadNotice) {

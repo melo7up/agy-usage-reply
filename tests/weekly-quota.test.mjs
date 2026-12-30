@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { DAY_DURATION_MS } from '../lib/dashboard.mjs';
 import { buildOverviewPayload, formatOverviewTextSummary } from '../lib/overview.mjs';
 import { createExchangeRateStore, createPricingStore } from '../lib/pricing.mjs';
 import { createQuotaAnnouncementReader } from '../lib/quota-announcements.mjs';
 import { createQuotaReader, parseGeminiWeeklyQuota, weeklyQuotaRange } from '../lib/weekly-quota.mjs';
+import { createServerCore } from '../src/server-core.mjs';
 import { createSyntheticAppData } from './helpers/synthetic-db.mjs';
 
 const HOUR = 3600000;
@@ -190,4 +191,109 @@ test('refresh adopts confirmed new boundaries, not balance-only changes or expir
   time = reset;
   assert.equal(weeklyQuotaRange(await reader.get(), time).quota.status, 'unavailable');
   assert.equal(reads, 4, 'a reset crossing expires the cache immediately');
+});
+
+test('quota preview never waits, shares background work, and stops showing the previous week at reset', async () => {
+  let time = now;
+  let reads = 0;
+  let complete;
+  const reader = createQuotaReader(() => {
+    reads++;
+    return new Promise(resolve => { complete = resolve; });
+  }, () => time);
+  const ending = now + HOUR;
+  assert.deepEqual(reader.preview(), { snapshot: undefined, refreshing: true });
+  const first = reader.get();
+  await Promise.resolve();
+  complete({ resetMs: ending });
+  const saved = await first;
+
+  time += 4000;
+  assert.deepEqual(reader.preview(), { snapshot: saved, refreshing: false });
+  assert.equal(reads, 1, 'switching back after three seconds does not force another read');
+  time += 120000;
+  assert.deepEqual(reader.preview(), { snapshot: saved, refreshing: true });
+  assert.deepEqual(reader.preview(), { snapshot: saved, refreshing: true });
+  await Promise.resolve();
+  assert.equal(reads, 2, 'concurrent previews share one refresh');
+
+  time = ending;
+  assert.deepEqual(reader.preview(), { snapshot: undefined, refreshing: true });
+  assert.equal(weeklyQuotaRange(reader.preview().snapshot, time).quota.status, 'loading');
+  const waiting = reader.get();
+  complete(null);
+  assert.equal(weeklyQuotaRange(await waiting, time).quota.status, 'unavailable');
+  assert.equal(reader.preview().refreshing, false, 'failed reads keep the retry cooldown');
+});
+
+test('app range changes send loading or cached statistics before live quota and announcements finish', { timeout: 5000 }, async t => {
+  const temp = realpathSync(tmpdir());
+  const root = realpathSync(mkdtempSync(join(temp, 'agy-quota-switch-test-')));
+  assert.equal(dirname(root), temp);
+  assert.ok(basename(root).startsWith('agy-quota-switch-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  createSyntheticAppData(root);
+
+  let completeDesktop;
+  let completeAnnouncements;
+  let desktopReads = 0;
+  let announcementReads = 0;
+  t.mock.method(globalThis, 'fetch', url => {
+    if (url === 'https://antigravityreset.online/api/timeline.json') {
+      announcementReads++;
+      return new Promise(resolve => { completeAnnouncements = resolve; });
+    }
+    return Promise.resolve(Response.json({}));
+  });
+  const core = createServerCore({
+    appDataDir: root, dataDir: root, pluginDir: resolve('.'),
+    skipBootNetwork: true,
+    loadDesktopQuota: () => {
+      desktopReads++;
+      return new Promise(resolve => { completeDesktop = resolve; });
+    }
+  });
+  const query = async args => (await core.handleOverviewQuery(args, { isApp: true })).structuredContent;
+  const weekly = { range: 'weeklyQuota', persist: true };
+  const loading = await query(weekly);
+  assert.equal(loading.quota.status, 'loading');
+  assert.equal(loading.quotaRefreshing, true);
+  assert.equal(loading.summary, null);
+
+  const waiting = query({ range: 'weeklyQuota', waitForQuota: true });
+  const today = await query({ range: 'today', persist: true });
+  assert.equal(today.range.preset, 'today');
+  assert.equal(today.quotaRefreshing, undefined);
+
+  const resetMs = Date.now() + DAY_DURATION_MS;
+  completeDesktop({ resetMs });
+  await new Promise(resolve => setImmediate(resolve));
+  // Compare the same response while the announcement fetch is deliberately unresolved.
+  const ready = await query(weekly);
+  assert.equal(ready.quota.status, 'ready');
+  assert.equal(ready.quotaRefreshing, true);
+  assert.equal(ready.quota.announcementUnavailable, undefined);
+  assert.equal(ready.summary.totalRequests, 2);
+  completeAnnouncements(Response.json({ schema_version: '1.0', events: [] }));
+  const complete = await waiting;
+  assert.equal(complete.quota.resetMs, resetMs);
+  assert.equal(complete.quotaRefreshing, undefined);
+  assert.equal(complete.summary.totalRequests, 2);
+  assert.equal(desktopReads, 1);
+  assert.equal(announcementReads, 1);
+  assert.equal((await query(weekly)).quotaRefreshing, undefined);
+  assert.equal(desktopReads, 1, 'switching back uses the existing cycle');
+
+  let refreshFinished = false;
+  const refreshed = query({ range: 'weeklyQuota', force: true }).then(payload => {
+    refreshFinished = true;
+    return payload;
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(desktopReads, 2, 'manual refresh reads despite a fresh snapshot');
+  assert.equal(announcementReads, 2);
+  assert.equal(refreshFinished, false);
+  completeDesktop({ resetMs: resetMs + HOUR });
+  completeAnnouncements(Response.json({ schema_version: '1.0', events: [] }));
+  assert.equal((await refreshed).quota.resetMs, resetMs + HOUR);
 });
