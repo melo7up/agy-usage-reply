@@ -1,11 +1,13 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps/app-with-deps';
 import { DEFAULT_RANGE } from '../../lib/dashboard.mjs';
+import { shouldAutoOpenUpdatePanel } from './update-panel.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const AUTO_POLL_INTERVAL_MS = 30000;
 const AUTO_REFRESH_COOLDOWN_MS = 2000;
 const POINTER_REFRESH_COOLDOWN_MS = 5000;
 const STALE_TOOL_RESULT_MS = 3000;
+const autoOpenedUpdateVersions = new Set();
 
 const uiState = {
   payload: null,
@@ -873,6 +875,9 @@ function renderUpdateUi() {
   }
 
   if (!updatePanelEl) return;
+  if (!notice && !uiState.updateBusy && shouldAutoOpenUpdatePanel(upd, autoOpenedUpdateVersions)) {
+    uiState.updatePanelOpen = true;
+  }
   if (!uiState.updatePanelOpen) {
     updatePanelEl.hidden = true;
     updatePanelEl.replaceChildren();

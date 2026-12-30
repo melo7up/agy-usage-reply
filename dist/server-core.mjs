@@ -1168,10 +1168,10 @@ function usageDashboard(appDataDir = getDefaultAppDataDir(), options = {}) {
 // lib/desktop-quota.mjs
 import { spawn } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdtempSync, readFileSync as readFileSync2, rmSync, statSync as statSync3 } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, readFileSync as readFileSync2, readSync, rmSync, statSync as statSync3 } from "node:fs";
 import http from "node:http";
 import { homedir as homedir2, tmpdir } from "node:os";
-import { join as join3 } from "node:path";
+import { isAbsolute, join as join3 } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 // lib/weekly-quota.mjs
@@ -1251,9 +1251,50 @@ function createQuotaReader(load, now = Date.now) {
 // lib/desktop-quota.mjs
 var QUOTA_PATH = "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary";
 var QUOTA_RESPONSE_LIMIT = 1024 * 1024;
-function findDesktop() {
-  if (process.platform !== "darwin") return null;
-  for (const root of ["/Applications", join3(homedir2(), "Applications")]) {
+function readAsarVersion(path) {
+  const fd = openSync(path, "r");
+  try {
+    const prefix = Buffer.alloc(16);
+    if (readSync(fd, prefix, 0, prefix.length, 0) !== prefix.length) return null;
+    const size = fstatSync(fd).size;
+    const dataStart = 8 + prefix.readUInt32LE(4);
+    const indexSize = prefix.readUInt32LE(12);
+    if (prefix.readUInt32LE(0) !== 4 || dataStart > size || indexSize < 2 || indexSize > 4 * 1024 * 1024 || prefix.length + indexSize > dataStart) return null;
+    const index = Buffer.alloc(indexSize);
+    if (readSync(fd, index, 0, index.length, prefix.length) !== index.length) return null;
+    const entry = JSON.parse(index.toString())?.files?.["package.json"];
+    if (!entry || entry.unpacked || !Number.isInteger(entry.size) || entry.size < 2 || entry.size > 64 * 1024 || typeof entry.offset !== "string" || !/^\d+$/.test(entry.offset)) return null;
+    const offset = Number(entry.offset);
+    if (!Number.isSafeInteger(offset) || offset > size - dataStart - entry.size) return null;
+    const manifest = Buffer.alloc(entry.size);
+    if (readSync(fd, manifest, 0, manifest.length, dataStart + offset) !== manifest.length) return null;
+    const { name, version } = JSON.parse(manifest.toString());
+    return name === "antigravity" && typeof version === "string" && /^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version) ? version : null;
+  } finally {
+    closeSync(fd);
+  }
+}
+function findWindowsDesktop(env, home) {
+  const localRoot = env.LOCALAPPDATA || join3(home, "AppData", "Local");
+  const roots = [[localRoot, "Programs"], [env.ProgramW6432], [env.ProgramFiles], [env["ProgramFiles(x86)"]]];
+  for (const [root, subdir] of roots) {
+    if (!root || !isAbsolute(root) || process.platform === "win32" && !/^[a-z]:[\\/]/i.test(root)) continue;
+    const install = join3(root, subdir || "", "Antigravity");
+    const resources = join3(install, "resources");
+    const binary = join3(resources, "bin", "language_server.exe");
+    try {
+      if (!statSync3(binary).isFile() || !statSync3(join3(install, "Antigravity.exe")).isFile()) continue;
+      const version = readAsarVersion(join3(resources, "app.asar"));
+      if (version) return { binary, version };
+    } catch {
+    }
+  }
+  return null;
+}
+function findDesktop(platform, env, home) {
+  if (platform === "win32") return findWindowsDesktop(env, home);
+  if (platform !== "darwin") return null;
+  for (const root of ["/Applications", join3(home, "Applications")]) {
     const contents = join3(root, "Antigravity.app", "Contents");
     const binary = join3(contents, "Resources", "bin", "language_server");
     try {
@@ -1304,26 +1345,28 @@ function queryQuota(port, csrf, signal) {
     req.end("{}");
   });
 }
-async function fetchDesktopQuota() {
-  const desktop = findDesktop();
+async function fetchDesktopQuota({ platform = process.platform, env = process.env, home = homedir2(), spawnProcess = spawn } = {}) {
+  const desktop = findDesktop(platform, env, home);
   if (!desktop) return null;
+  const windows = platform === "win32";
   const scratch = mkdtempSync(join3(tmpdir(), "agy-usage-quota-"));
   const csrf = randomUUID2();
   const lifetime = new AbortController();
-  const timeout = setTimeout(() => lifetime.abort(), 8e3);
+  const timeout = setTimeout(() => lifetime.abort(), windows ? 12e3 : 8e3);
   let child;
   let closed;
   function stop(signal = "SIGKILL") {
     if (child?.pid) {
       try {
-        process.kill(-child.pid, signal);
+        if (!windows) process.kill(-child.pid, signal);
+        else if (child.exitCode === null && child.signalCode === null) child.kill(signal);
       } catch {
       }
     }
   }
   function cleanScratch() {
     try {
-      rmSync(scratch, { recursive: true, force: true });
+      rmSync(scratch, { recursive: true, force: true, maxRetries: windows ? 3 : 0, retryDelay: 100 });
     } catch {
     }
   }
@@ -1347,7 +1390,7 @@ async function fetchDesktopQuota() {
   process.once("SIGTERM", onTerm);
   process.once("SIGINT", onInt);
   try {
-    child = spawn(desktop.binary, [
+    child = spawnProcess(desktop.binary, [
       "--standalone",
       "--override_ide_name",
       "antigravity",
@@ -1374,8 +1417,9 @@ async function fetchDesktopQuota() {
     ], {
       cwd: scratch,
       stdio: ["ignore", "pipe", "pipe"],
-      detached: true,
-      env: { ...process.env, ANTIGRAVITY_GEMINI_DIR: scratch, ANTIGRAVITY_VSCODE_HOST: "1" }
+      detached: !windows,
+      windowsHide: windows,
+      env: { ...env, ANTIGRAVITY_GEMINI_DIR: scratch, ANTIGRAVITY_VSCODE_HOST: "1" }
     });
     child.once("error", () => lifetime.abort());
     closed = new Promise((resolve4) => child.once("close", () => {
@@ -1387,7 +1431,7 @@ async function fetchDesktopQuota() {
       let tail = "";
       stream.on("data", (chunk) => {
         const text = tail + chunk.toString();
-        port ||= Number(/listening on \w+ port at (\d+) for HTTP\b/i.exec(text)?.[1]);
+        port ||= Number(/listening on \w+ port at (\d+) for HTTP(?=\s)/i.exec(text)?.[1]);
         if (/ANTIGRAVITY_OPEN_URL:/.test(text)) lifetime.abort();
         tail = text.slice(-128);
       });
@@ -2153,7 +2197,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
 import { existsSync as existsSync6, mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync6, rmSync as rmSync3, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
-import { dirname as dirname2, isAbsolute, join as join7, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
+import { dirname as dirname2, isAbsolute as isAbsolute2, join as join7, posix, relative, resolve as resolve3, sep as sep2 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
@@ -2618,7 +2662,7 @@ function ensureInsideDir(baseDir, relPath) {
   const resolvedBase = resolve3(baseDir);
   const resolvedTarget = resolve3(resolvedBase, relPath);
   const rel = relative(resolvedBase, resolvedTarget);
-  if (rel.startsWith("..") || isAbsolute(rel)) {
+  if (rel.startsWith("..") || isAbsolute2(rel)) {
     throw new Error(`\u538B\u7F29\u5305\u8DEF\u5F84\u8D8A\u754C\uFF1A${relPath}`);
   }
   if (resolvedTarget !== resolvedBase && !resolvedTarget.startsWith(resolvedBase + sep2)) {
@@ -3470,7 +3514,7 @@ function createUpdateStore({
 
 // src/server-core.mjs
 var HOST_LOCALE_FILE = "host-locale.json";
-var FALLBACK_VERSION = true ? "1.3.0" : "1.0.0";
+var FALLBACK_VERSION = true ? "1.4.0" : "1.0.0";
 function normalizeLocale(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();

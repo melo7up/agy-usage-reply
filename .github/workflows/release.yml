@@ -14,8 +14,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test-windows-quota:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/desktop-quota.test.mjs
+
   build-and-release:
     runs-on: ubuntu-latest
+    needs: test-windows-quota
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
